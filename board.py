@@ -5,8 +5,10 @@ class Board:
     def __init__(self):
         self.colors = ['blue', 'green', 'red', 'yellow', 'violet']
         self.camels = []  # contains objects
+        self.counter_camels = []  # contains objects
         self.cells = []   # contains objects
         self.init_camels()
+        self.init_countercamels()
         self.init_cells()
         # dictionary with colors as key and the number of dice rolled as value
         self.rolled_dice = {}#color: 0 for color in self.colors}

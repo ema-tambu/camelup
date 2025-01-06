@@ -7,6 +7,13 @@ class Camel:
         self.is_first = False
         self.is_second = False
 
+class CounterCamel:
+    def __init__(self, color):
+        self.color = color
+        self.position = 0
+        self.camel_on_top = None
+        self.camel_below = None
+
 class Cell:
     def __init__(self, number, colors = ['blue', 'green', 'red', 'yellow', 'violet']):
         self.number = number
