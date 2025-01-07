@@ -1,23 +1,32 @@
 class Camel:
+    # global list for Camels
+    camel_colors = ['blue', 'green', 'red', 'yellow', 'violet', 'white', 'black']
+    camel_countercolors = ['white', 'black']
+
     def __init__(self, color):
+        
+        assert color in Camel.camel_colors
+
         self.color = color
         self.position = 0
-        self.camel_on_top = None
-        self.camel_below = None
+        self.camel_on_top = None    # string, color of camel on top
+        self.camel_below = None     # string, color of camel below
         self.is_first = False
         self.is_second = False
 
-class CounterCamel:
-    def __init__(self, color):
-        self.color = color
-        self.position = 0
-        self.camel_on_top = None
-        self.camel_below = None
+    def move(self, steps, direction):
+        assert steps in [1, 2, 3], f'Invalid dice number: {steps}'
+        assert direction in ['forward', 'backward'], f'Invalid direction {direction}'
+        if direction == 'backward':
+            assert self.position - steps > 0, f'error: camel {self.color} ends in cells {self.position-steps}'
+            self.position -= steps
+        else:
+            self.position += steps
 
 class Cell:
-    def __init__(self, number, colors = ['blue', 'green', 'red', 'yellow', 'violet']):
+    def __init__(self, number, colors = ['blue', 'green', 'red', 'yellow', 'violet', 'white', 'black']):
         self.number = number
-        self.camels = [] # contains colors names
+        self.camels = [] # contains colors strings, not names
         self.colors = colors
     
     def is_empty(self):

@@ -9,13 +9,13 @@ boardgame = Board()
 prob_counter = Exacts(boardgame.export_board_status())
 
 # Winning probabilities for the first round
-prob_counter.exact_prob_next_round()
-prob_counter.print_probabilities()
-
+# prob_counter.exact_prob_next_round()
+# prob_counter.print_probabilities()
 
 # First round
 boardgame.move_camel('violet', 1)
-boardgame.move_camel('green', 2)
+# boardgame.move_camel('green', 2)
+boardgame.move_camel('white', 3)
 boardgame.move_camel('yellow', 2)
 boardgame.move_camel('red', 3)
 boardgame.move_camel('blue', 3)
