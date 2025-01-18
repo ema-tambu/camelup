@@ -46,6 +46,9 @@ class Board:
         camel:  string, color of the camel to be moved [blue, green, red, yellow, violet, white, black]
         steps:  int, number of cells the camel has to move
         """
+        # could be that we pass a steps = 0 while computing combinations and permutations
+        if steps == 0:
+            return
         assert steps in [1, 2, 3], f'Invalid dice number: {steps}'
         assert camel in self.colors, f'Invalid camel color: {camel.color}'
         assert camel not in self.rolled_dice, f'{camel} has already moved' # check if the dice has already been rolled
@@ -129,7 +132,7 @@ class Board:
             print()
             if cell.number >= limit:
                 break
-        print('rolled dice: ', self.rolled_dice)
+        print('rolled dice: ', {key: int(value) for key, value in self.rolled_dice.items()})
 
     def update_winners(self):
         # set all the camels to false
@@ -187,6 +190,9 @@ class Board:
             return True
         # OR if all dice have been rolled
         for color in self.colors:
+            # check if the key color is in the dictionary
+            if color not in self.rolled_dice:
+                return True
             if self.rolled_dice[color] == 0:
                 return False
         return True
