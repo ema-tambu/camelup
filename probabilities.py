@@ -32,38 +32,46 @@ class Probabilities():
         self.counter_colors = ['white', 'black']
         """
         
-        combinations = []
-        n_dice = 6
-        slots = 5
-        dice_range = 6 # cubic dice (ok)
-        dice_number_range = 3 # possible moves = 1, 2, 3
-        
-        # first generate all possible combinations of dice values (from 0 to dice_range)
-        # with "n_dice" dice, even if multiple dice are equal to 0
-        for combination in itertools.product(range(dice_range + 1), repeat=n_dice):
-            
-            # count how many dice are active (not equal to 0). If the number of rolled
-            #  dice (>0) is equal to "slots" => keep the combination
-            
-            # if sum(1 for value in combination if value != 0) == slots:  # computationally more efficient?
-            if sum(bool(value) for value in combination) == slots:
-                # remap 1-6 -> 1-3, 0 -> 0 for all the dice but the last
-                adjusted_combination = [(value - 1) % dice_number_range + 1 if value != 0 else 0 for value in combination[:slots]]
-                
-                # split the last dice into white and black
-                # for the first three numbers white moves, for the last three white moves
-                if combination[-1] <= 3:
-                    adjusted_combination.append(combination[-1])
-                    adjusted_combination.append(0)
-                else:
-                    adjusted_combination.append(0)
-                    adjusted_combination.append(combination[-1]%3 + 1)
-                
-                # save the combination
-                combinations.append(adjusted_combination)
+        # permutations of 6 objects (dice) in 5 positions
+        objects = np.array([1, 2, 3, 4, 5, 6])
+        permutations = [c for c in itertools.permutations(objects, 5)]
+        permutations = np.array(permutations)
 
-        combinations = np.unique(np.array(combinations), axis=0)
-        permutations = list(itertools.permutations(range(combinations.shape[1])))
+        # all possible combinations of 5 dice values
+        combinations = np.array(list(itertools.product([1, 2, 3, 4, 5, 6], repeat=5)))
+
+        # combinations = []
+        # n_dice = 6
+        # slots = 5
+        # dice_range = 6 # cubic dice (ok)
+        # dice_number_range = 3 # possible moves = 1, 2, 3
+        
+        # # first generate all possible combinations of dice values (from 0 to dice_range)
+        # # with "n_dice" dice, even if multiple dice are equal to 0
+        # for combination in itertools.product(range(dice_range + 1), repeat=n_dice):
+            
+        #     # count how many dice are active (not equal to 0). If the number of rolled
+        #     #  dice (>0) is equal to "slots" => keep the combination
+            
+        #     # if sum(1 for value in combination if value != 0) == slots:  # computationally more efficient?
+        #     if sum(bool(value) for value in combination) == slots:
+        #         # remap 1-6 -> 1-3, 0 -> 0 for all the dice but the last
+        #         adjusted_combination = [(value - 1) % dice_number_range + 1 if value != 0 else 0 for value in combination[:slots]]
+                
+        #         # split the last dice into white and black
+        #         # for the first three numbers white moves, for the last three white moves
+        #         if combination[-1] <= 3:
+        #             adjusted_combination.append(combination[-1])
+        #             adjusted_combination.append(0)
+        #         else:
+        #             adjusted_combination.append(0)
+        #             adjusted_combination.append(combination[-1]%3 + 1)
+                
+        #         # save the combination
+        #         combinations.append(adjusted_combination)
+
+        # combinations = np.unique(np.array(combinations), axis=0)
+        # permutations = list(itertools.permutations(range(combinations.shape[1])))
 
         self.combinations = combinations
         self.permutations = permutations
