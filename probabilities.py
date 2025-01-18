@@ -23,17 +23,38 @@ class Probabilities():
         self.board.import_board_status(board_status)
     
     def _compute_combinations_and_permutations(self):
-        #TODO: this will have to be flexible for a different number of dice
-        # use recursive calls?
+        """
+        Compute all possible combinations of dice values starting from 6 dice 
+        and considering that only 5 dice are rolled. If the grey dice is rolled
+        (last position in the list) then it is split into two dice, one white and
+        one black. The white dice in 6th position, the black dice in 7th position.
+        """
         combinations = []
-        for blu in range(1,4):
-            for gre in range(1,4):
-                for red in range(1,4):
-                    for yel in range(1,4):
-                        for vio in range(1,4):
-                            combinations.append(np.array([blu, gre, red, yel, vio]))
-        combinations = np.array(combinations)
+        n_dice = 6
+        slots = 5
+        dice_range = 6 # numbers on the dice to be remapped to 1-3
+        # first generate all possible combinations of dice values (from 0 to dice_range)
+        # with "n_dice" dice, even if multiple dice are equal to 0
+        for combination in itertools.product(range(dice_range + 1), repeat=n_dice):
+            # count how many dice are active (not equal to 0). If the number of rolled
+            #  dice (>0) is equal to "slots" => keep the combination
+            # if sum(1 for value in combination if value != 0) == slots:
+            if sum(bool(value) for value in combination) == slots:
+                # remap 1-6 -> 1-3, 0 -> 0 for all the dice but the last
+                adjusted_combination = [(value - 1) % 3 + 1 if value != 0 else 0 for value in combination[:slots]]
+                # split the last dice into white and black
+                # for the first three numbers white moves, for the last three white moves
+                if combination[-1] <= 3:
+                    adjusted_combination.append(combination[-1])
+                    adjusted_combination.append(0)
+                else:
+                    adjusted_combination.append(0)
+                    adjusted_combination.append(combination[-1]%3 + 1)
+                combinations.append(adjusted_combination)
+
+        combinations = np.unique(np.array(combinations), axis=0)
         permutations = list(itertools.permutations(range(combinations.shape[1])))
+
         self.combinations = combinations
         self.permutations = permutations
     
@@ -55,9 +76,13 @@ class Probabilities():
         assert boardgame.turn_is_over(), 'Turn is not over'
         boardgame.reset_turn()
 
-        shuffled_colors = np.random.permutation(self.colors)
-        for camel in shuffled_colors:
-            boardgame.move_camel(camel, np.random.randint(1, 4))
+        # sample a random combination from the list of combinations
+        # and apply a random permutation to it from the list of permutations
+        comb = self.combinations[np.random.randint(0, self.combinations.shape[0])]
+        perm = self.permutations[np.random.randint(0, len(self.permutations))]
+
+        for i in range(len(comb)):
+            boardgame.move_camel(self.colors[list(perm)[i]], comb[i])
 
 
 class Exacts(Probabilities):
@@ -72,13 +97,17 @@ class Exacts(Probabilities):
     
     def _move_and_get_first_second(self, comb, perm):
         assert self.board.turn_is_over(), 'Turn is not over'
-        assert len(comb) == 5, 'Combination must have 5 elements'
-        assert len(perm) == 5, 'Permutation must have 5 elements'
+        assert len(comb) == 7, 'Combination must have 7 elements'
+        assert len(perm) == 7, 'Permutation must have 7 elements'
 
         self.board.reset_turn()
         
+        safety_counter = 0
         for i in range(len(comb)):
-            self.board.move_camel(self.colors[list(perm)[i]], comb[i])
+            if comb[i]:
+                self.board.move_camel(self.colors[list(perm)[i]], comb[i])
+                safety_counter += 1
+        assert safety_counter == 5, 'wrong number of dice have been used'
         
         self.board.update_winners()
         return self.board.get_turn_winners()
@@ -94,8 +123,14 @@ class Exacts(Probabilities):
         if self.combinations is None or self.permutations is None:
             self._compute_combinations_and_permutations()
 
+        progress = 0
+        # TODO: parallelize this loop
         for perm in self.permutations:
             for comb in self.combinations:
+                
+                if progress % 10000 == 0:
+                    print(f'progress: {progress/(len(self.combinations)*len(self.permutations))*100:.2f}%')
+                progress += 1
 
                 first, second = self._move_and_get_first_second(comb, perm)
                 
