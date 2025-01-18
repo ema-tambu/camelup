@@ -28,8 +28,8 @@ print(f'winners first round: {boardgame.get_turn_winners()}')
 
 # Winning probabilities for the second round
 prob_counter.update_board_status(boardgame.export_board_status())
-prob_counter.exact_prob_next_round()
-prob_counter.print_probabilities()
+# prob_counter.exact_prob_next_round()
+# prob_counter.print_probabilities()
 
 
 # TODO: simulate all possible second round outcomes and

@@ -33,8 +33,9 @@ class Probabilities():
         """
         
         # permutations of 6 objects (dice) in 5 positions
-        objects = np.array([1, 2, 3, 4, 5, 6])
-        permutations = [c for c in itertools.permutations(objects, 5)]
+        objects = np.array([0, 1, 2, 3, 4, 5])
+        slots = len(objects) - 1
+        permutations = [c for c in itertools.permutations(objects, slots)]
         permutations = np.array(permutations)
 
         # all possible combinations of 5 dice values
@@ -86,6 +87,22 @@ class Probabilities():
             print(f'{color}: {self.probabilities_second[color]*100:.2f}%')
         print()
     
+    def _adjust_comb_perm(self, comb, perm):
+        """
+        Check if the grey dice is present in the permutation and if the value of the grey dice
+        is greater than 3. If so, then the grey dice is replaced with a 6 (becomes black), 
+        otherwise it remains a 5 (remains white).
+        After that, the combination is remapped from 1-6 to 1-3.
+        """
+        if 5 in perm:
+            grey_dice = np.argmax(perm == 5)
+            if comb[grey_dice] > 3:
+                perm[grey_dice] = 6
+        
+        # remap comb 1->6 to 1->3
+        comb = np.mod(comb - 1, 3) + 1
+        return comb, perm
+
     def random_round(self, boardgame = None):
 
         if boardgame is None:
@@ -104,6 +121,9 @@ class Probabilities():
         comb = self.combinations[np.random.randint(0, self.combinations.shape[0])]
         perm = self.permutations[np.random.randint(0, len(self.permutations))]
 
+        # adjust the combination and permutation
+        comb, perm = self._adjust_comb_perm(comb, perm)
+
         for i in range(len(comb)):
             boardgame.move_camel(self.colors[list(perm)[i]], comb[i])
 
@@ -120,11 +140,15 @@ class Exacts(Probabilities):
     
     def _move_and_get_first_second(self, comb, perm):
         assert self.board.turn_is_over(), 'Turn is not over'
-        assert len(comb) == 7, 'Combination must have 7 elements'
-        assert len(perm) == 7, 'Permutation must have 7 elements'
+        assert len(comb) == 5, 'Combination must have 5 elements'
+        assert len(perm) == 5, 'Permutation must have 5 elements'
+
+        # adjust the combination and permutation
+        comb, perm = self._adjust_comb_perm(comb, perm)
 
         self.board.reset_turn()
         
+        # TODO: this now should be superfluous, we don't have the dice with zero value
         safety_counter = 0
         for i in range(len(comb)):
             if comb[i]:

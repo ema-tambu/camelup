@@ -139,35 +139,28 @@ class Board:
         for camel in self.camels:
             camel.is_first = False
             camel.is_second = False
-        # search starting from the last cell
+        
         found_first = False
         found_second = False
-
-        # for c in range(self.total_cells + 1, -1, -1):
+        # search starting from the last cell
         for cell in reversed(self.cells):
-            # cell = self.cells[c]
-            # assert cell.number == c
             if not cell.is_empty() and cell.number <= self.total_cells: 
-                camel = self.color_to_object(cell.camels[-1])   # select the last camel of the cell
-                while camel.camel_on_top != None:   # be sure to take the one on top 
-                    camel = camel.camel_on_top
-                if not found_first:
-                    if camel.color not in self.counter_colors:
-                        camel.is_first = True
-                        found_first = True
-                elif not found_second:
-                    if camel.color not in self.counter_colors:
-                        camel.is_second = True
-                        found_second = True
-                
-                if found_first and not found_second:
-                    if camel.camel_below != None:
+                # start from the camel on top
+                for camel_color in reversed(cell.camels):
+                    camel = self.color_to_object(camel_color)
+                    if not found_first:
+                        # check that the camel is not a countercamel
                         if camel.color not in self.counter_colors:
-                            self.color_to_object(camel.camel_below).is_second = True
+                            camel.is_first = True
+                            found_first = True
+                    elif not found_second:
+                        # check that the camel is not a countercamel
+                        if camel.color not in self.counter_colors:
+                            camel.is_second = True
                             found_second = True
-                
-                if found_first and found_second:
-                    break
+                            
+                    if found_first and found_second:
+                        return
 
     def get_turn_winners(self):
         first = None
