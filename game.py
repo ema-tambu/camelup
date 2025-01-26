@@ -4,6 +4,11 @@ initime = time.time()
 from board import Board
 from probabilities import Probabilities, Exacts
 
+# set the seed for reproducibility
+import numpy as np
+seed = 2
+np.random.seed(seed=seed)
+
 # Initialize empty boardgame
 boardgame = Board()
 prob_counter = Exacts(boardgame.export_board_status())
