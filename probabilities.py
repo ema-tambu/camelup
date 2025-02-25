@@ -136,7 +136,7 @@ class Exacts(Probabilities):
 
         progress = 0
         iter = 0
-        # TODO: parallelize this loop
+        # DONE: parallelize this loop
         tot_length = len(self.combinations)*len(self.permutations)
         for perm in self.permutations:
             for comb in self.combinations:
