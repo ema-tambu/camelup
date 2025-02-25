@@ -53,7 +53,7 @@ class Probabilities():
     
     def _adjust_comb_perm(self, comb, perm):
         """
-        Check if the grey dice is present in the permutation and if the value of the grey dice
+        Check if the grey dice (n5) is present in the permutation and if the value of the grey dice
         is greater than 3. If so, then the grey dice is replaced with a 6 (becomes black), 
         otherwise it remains a 5 (remains white).
         After that, the combination is remapped from 1-6 to 1-3.
@@ -144,7 +144,7 @@ class Exacts(Probabilities):
                 # if progress % 10000 == 0:
                 if iter/tot_length*100 > progress:
                     print(f'progress: {progress}%')
-                    progress += 10   # print every xx% of the total iterations
+                    progress += 1   # print every xx% of the total iterations
                 iter += 1
 
                 first, second = self._move_and_get_first_second(comb, perm)

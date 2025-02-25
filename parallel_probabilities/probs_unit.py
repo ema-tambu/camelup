@@ -10,21 +10,22 @@ class ProbsUnit():
         self.colors = self.board.colors
         self.combinations = combs
 
-    def compute_probabilities(self, perms):
+    def compute_probabilities(self, perm):
         """
         Compute the probabilities of being first or second
+        perm:   [0, 1, 2, 3, 4] single permutation
         """
         probabilities_first = {color: 0 for color in self.colors}
         probabilities_second = {color: 0 for color in self.colors}
         
-        for perm in perms:
-            for comb in self.combinations:
-                
-                first, second = self._move_and_get_first_second(perm, comb)
-                
-                probabilities_first[first] += 1
-                probabilities_second[second] += 1
-                self.board.import_board_status(self.initial_board_status)
+        # for perm in perms:
+        for comb in self.combinations:
+            
+            first, second = self._move_and_get_first_second(perm, comb)
+            
+            probabilities_first[first] += 1
+            probabilities_second[second] += 1
+            self.board.import_board_status(self.initial_board_status)
         
         return probabilities_first, probabilities_second
 

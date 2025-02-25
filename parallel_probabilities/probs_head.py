@@ -48,6 +48,7 @@ class ProbsHead():
 
         self.combinations = combinations
         self.permutations = permutations
+        self.worker.combinations = combinations
     
     def print_probabilities(self):
         print('\n\nProbabilities of being first:')
@@ -59,7 +60,6 @@ class ProbsHead():
             print(f'{color}: {self.probabilities_second[color]*100:.2f}%')
         print()
     
-
     def _compute_probabilities(self):
         """
         Compute the probabilities of being first or second
@@ -69,8 +69,8 @@ class ProbsHead():
 
         # TODO: partire da esempio parallel2.py per aggiustare questa funzione
 
-        # NO 
-        # self.worker.combinations = self.combinations
+        # penso che self.permutation debba avere almeno due dimensioni e trasposto.
+        # se è un numpy array viene diviso per righe nei vari workers
 
         with concurrent.futures.ProcessPoolExecutor() as executor:
             results = list(executor.map(self.worker.compute_probabilities, self.permutations))
@@ -79,11 +79,13 @@ class ProbsHead():
         # dictionaries, let's sum all the probabilities 
         for result in results:
             for color in self.colors:
-                self.probabilities_first[color] += result[color][0]
-                self.probabilities_second[color] += result[color][1]
+                self.probabilities_first[color] += result[0][color]
+                self.probabilities_second[color] += result[1][color]
 
         # normalize the probabilities
+        length1 = sum(self.probabilities_first.values())
+        length2 = sum(self.probabilities_second.values())
         for color in self.colors:
-            self.probabilities_first[color] /= len(self.permutations)
-            self.probabilities_second[color] /= len(self.permutations)
+            self.probabilities_first[color] /= length1
+            self.probabilities_second[color] /= length2
         
