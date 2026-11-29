@@ -58,6 +58,9 @@ class Probabilities():
         otherwise it remains a 5 (remains white).
         After that, the combination is remapped from 1-6 to 1-3.
         """
+        # copy: `perm` is a row view of self.permutations, modifying it in place
+        # would permanently turn the grey die black for every later combination
+        perm = np.array(perm, copy=True)
         if 5 in perm:
             grey_dice = np.argmax(perm == 5)
             if comb[grey_dice] > 3:

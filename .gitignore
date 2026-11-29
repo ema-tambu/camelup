@@ -1,3 +1,5 @@
 __pycache__/
 venvCamelup/
 parallel_tests/__pycache__/
+.firebase/
+*.pdf

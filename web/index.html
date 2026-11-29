@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DUNE DERBY</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <span id="logo"></span>
+      <div class="turn" id="turn"></div>
+      <a class="btn alt" id="github" href="https://github.com/ema-tambu/camelup" target="_blank" rel="noopener">GitHub</a>
+      <button class="btn alt" id="btnNew">New game</button>
+    </header>
+    <main>
+      <div class="col">
+        <div id="board"></div>
+        <div class="box">
+          <h2>Players</h2>
+          <div id="players"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="box" id="decision"></div>
+        <div class="box">
+          <h2>Odds</h2>
+          <div id="odds"></div>
+        </div>
+        <div class="box">
+          <h2>Log</h2>
+          <div id="log"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast"></div>
+  <div id="modal"></div>
+
+  <script src="rules.js"></script>
+  <script src="engine.js"></script>
+  <script src="sprites.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

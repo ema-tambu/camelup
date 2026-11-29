@@ -1,0 +1,2195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DUNE DERBY</title>
+  <style>
+:root {
+  --bg0: #140c1c;
+  --bg1: #24152b;
+  --panel: #2f1f33;
+  --panel2: #3b2840;
+  --edge: #1a1020;
+  --rim: #6b4a4f;
+  --ink: #ffeecc;
+  --muted: #b89c86;
+  --gold: #feae34;
+  --sand: #e8b878;
+  --sand2: #d9a066;
+  --sand3: #b86f50;
+  --good: #a7f070;
+  --bad: #f77b6b;
+  --cyan: #73eff7;
+  --cell: 112px;
+  --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", "Menlo", "Consolas", monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background:
+    linear-gradient(to bottom, var(--bg0) 0 30%, #1d1124 30% 55%, #26162c 55% 75%, #2f1a30 75% 100%);
+  background-attachment: fixed;
+  color: var(--ink);
+  font: 13px/1.35 var(--mono);
+  min-height: 100vh;
+}
+img, canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+button { font-family: var(--mono); }
+
+/* ---------- layout */
+#app { max-width: 1140px; margin: 0 auto; padding: 14px 16px 40px; }
+header { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+header .logo { display: block; }
+header .turn { flex: 1; font-size: 14px; letter-spacing: .5px; color: var(--muted); }
+header .turn b { color: var(--ink); }
+main { display: grid; grid-template-columns: 560px 1fr; gap: 18px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.box {
+  background: var(--panel);
+  border: 3px solid var(--edge);
+  box-shadow: 0 0 0 3px var(--rim), 6px 6px 0 3px rgba(0, 0, 0, .45);
+  padding: 10px 12px;
+}
+.box h2 {
+  margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: var(--gold);
+  text-transform: uppercase; font-weight: bold;
+}
+
+/* ---------- buttons */
+.btn {
+  background: var(--gold); color: var(--edge);
+  border: 3px solid var(--edge);
+  box-shadow: inset -3px -3px 0 #d97a1a, inset 3px 3px 0 #ffd88a;
+  font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
+  padding: 6px 10px; cursor: pointer;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translate(2px, 2px); box-shadow: inset 3px 3px 0 #d97a1a; }
+.btn:disabled { filter: grayscale(1) brightness(.6); cursor: not-allowed; transform: none; }
+.btn.alt { background: #5a6988; color: var(--ink); box-shadow: inset -3px -3px 0 #3a4466, inset 3px 3px 0 #8b9bb4; }
+.btn.go { background: #38b764; color: var(--edge); box-shadow: inset -3px -3px 0 #257179, inset 3px 3px 0 #a7f070; }
+.btn.on { background: var(--cyan); box-shadow: inset -3px -3px 0 #41a6f6, inset 3px 3px 0 #d0fbff; }
+.btn.big { font-size: 14px; padding: 9px 16px; }
+.btn.chip { padding: 3px 6px; font-size: 11px; min-width: 34px; }
+select, input[type=text], input[type=number] {
+  background: var(--edge); color: var(--ink); border: 2px solid var(--rim);
+  font: 12px var(--mono); padding: 4px 6px;
+}
+label.check { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; color: var(--muted); font-size: 12px; }
+
+/* ---------- board */
+#board {
+  position: relative; width: calc(var(--cell) * 5); height: calc(var(--cell) * 5);
+  border: 3px solid var(--edge); box-shadow: 0 0 0 3px var(--rim), 6px 6px 0 3px rgba(0, 0, 0, .45);
+  background: #c98f5a;
+}
+.cell {
+  position: absolute; width: var(--cell); height: var(--cell);
+  border: 2px solid var(--sand3);
+  box-shadow: inset 3px 3px 0 rgba(255, 255, 255, .18), inset -3px -3px 0 rgba(0, 0, 0, .12);
+}
+.cell .num { position: absolute; left: 6px; top: 6px; }
+.cell .tileimg { position: absolute; right: 5px; top: 5px; width: 36px; height: 36px; }
+.cell.legal { cursor: pointer; outline: 3px dashed var(--cyan); outline-offset: -8px; animation: blink 1s steps(2) infinite; }
+.cell.picked { outline: 4px solid var(--cyan); outline-offset: -8px; }
+@keyframes blink { 50% { outline-color: transparent; } }
+#finish {
+  position: absolute; left: 0; width: var(--cell); height: 8px; top: calc(var(--cell) - 4px);
+  z-index: 5; border-top: 2px solid var(--edge); border-bottom: 2px solid var(--edge);
+  background-size: 8px 8px;
+}
+
+#center {
+  position: absolute; left: var(--cell); top: var(--cell);
+  width: calc(var(--cell) * 3); height: calc(var(--cell) * 3);
+  border: 3px solid var(--edge);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 10px 8px;
+}
+.stacks { display: flex; gap: 8px; }
+.tstack { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ticket {
+  width: 44px; height: 30px; border: 3px solid var(--edge); position: relative;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 3px 3px 0 rgba(0,0,0,.35);
+}
+.ticket.empty { background: transparent !important; border-style: dashed; opacity: .5; box-shadow: none; }
+.ticket img { width: 9px; height: 15px; }
+.tstack .left { font-size: 10px; color: var(--edge); font-weight: bold; }
+.pyrzone { display: flex; align-items: center; gap: 14px; }
+.pyrzone .pyr { width: 128px; height: 88px; }
+.pyr.shake { animation: shake .3s steps(3) 2; }
+@keyframes shake { 0% { transform: translate(0, 0) rotate(0); } 33% { transform: translate(-4px, -2px) rotate(-4deg); } 66% { transform: translate(4px, 1px) rotate(4deg); } }
+.ptickets { display: grid; grid-template-columns: repeat(3, 21px); gap: 3px; }
+.ptickets img { width: 21px; height: 21px; }
+.tents { display: flex; gap: 6px; }
+.tent { width: 42px; height: 42px; border: 3px dashed rgba(26, 16, 32, .55); display: flex; align-items: center; justify-content: center; background: rgba(26, 16, 32, .12); }
+.tent img { width: 33px; height: 33px; }
+.tent img.pop { animation: pop .35s steps(4); }
+@keyframes pop { 0% { transform: scale(.2) translateY(-30px); } 100% { transform: scale(1); } }
+.piles { display: flex; gap: 18px; align-items: flex-end; }
+.pile { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pile .cards { display: flex; height: 30px; align-items: flex-end; }
+.fcard { width: 16px; height: 24px; border: 2px solid var(--edge); background: #743f39; margin-left: -6px; box-shadow: 2px 2px 0 rgba(0,0,0,.3); }
+.fcard:first-child { margin-left: 0; }
+.fcard.back { background: repeating-linear-gradient(45deg, #743f39 0 3px, #8b4f45 3px 6px); }
+
+.camel {
+  position: absolute; width: 48px; height: 39px; z-index: 10;
+  transition: left .18s steps(3), top .18s steps(3);
+  filter: drop-shadow(2px 2px 0 rgba(26, 16, 32, .45));
+  pointer-events: none;
+}
+.camel.crossed { filter: drop-shadow(0 0 0 var(--gold)) drop-shadow(2px 2px 0 var(--gold)) drop-shadow(-2px -2px 0 var(--gold)); }
+
+/* ---------- players */
+#players { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.pcard { background: var(--panel2); border: 3px solid var(--edge); padding: 7px 8px; position: relative; }
+.pcard.current { border-color: var(--gold); box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--gold); }
+.pcard .name { font-weight: bold; letter-spacing: 1px; display: flex; justify-content: space-between; }
+.pcard .kind { color: var(--muted); font-size: 11px; }
+.pcard .money { display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: bold; color: var(--gold); margin: 3px 0; }
+.pcard .money img { width: 21px; height: 21px; }
+.pcard .row { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; min-height: 20px; font-size: 11px; color: var(--muted); }
+.mini { width: 18px; height: 16px; border: 2px solid var(--edge); font-size: 10px; font-weight: bold; color: var(--edge); display: inline-flex; align-items: center; justify-content: center; }
+.mini.used { opacity: .25; }
+.mini.hidden { background: repeating-linear-gradient(45deg, #743f39 0 3px, #8b4f45 3px 6px) !important; }
+
+/* ---------- decision */
+#decision .who { font-size: 14px; margin-bottom: 6px; }
+#decision .proposal { font-size: 17px; font-weight: bold; color: var(--cyan); margin: 4px 0 6px; letter-spacing: 1px; }
+#decision .why { color: var(--ink); background: var(--edge); padding: 7px 9px; margin-bottom: 8px; border-left: 4px solid var(--gold); }
+#decision .why .sub { color: var(--muted); display: block; margin-top: 3px; }
+#decision .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.thinking { color: var(--gold); }
+.thinking::after { content: '...'; animation: dots 1s steps(4) infinite; display: inline-block; width: 3ch; overflow: hidden; vertical-align: bottom; }
+@keyframes dots { 0% { width: 0; } 100% { width: 3ch; } }
+
+table.rank { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.rank th { text-align: left; color: var(--muted); font-weight: normal; font-size: 10px; letter-spacing: 1px; border-bottom: 2px solid var(--rim); padding: 2px 4px; }
+table.rank td { padding: 3px 4px; border-bottom: 1px solid #3f2c42; white-space: nowrap; }
+table.rank td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.rank tr.row { cursor: pointer; }
+table.rank tr.row:hover td { background: #463049; }
+table.rank tr.best td { color: var(--cyan); }
+table.rank tr.sel td { background: #1f4a52 !important; color: var(--ink); }
+table.rank td.reply { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+.chipc { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--edge); vertical-align: -1px; margin-right: 4px; }
+.linkish { background: none; border: none; color: var(--cyan); cursor: pointer; padding: 4px 0; font-size: 12px; text-decoration: underline; }
+
+/* action pad (humans, or overriding a bot) */
+.pad { display: grid; grid-template-columns: 78px 1fr; gap: 6px 8px; align-items: center; margin: 6px 0 10px; }
+.pad .lbl { color: var(--muted); font-size: 11px; letter-spacing: 1px; }
+.pad .btns { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+
+/* ---------- odds */
+table.odds { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.odds th { color: var(--muted); font-weight: normal; font-size: 10px; letter-spacing: 1px; text-align: left; padding: 2px 4px; }
+table.odds td { padding: 2px 4px; }
+.bar { position: relative; height: 14px; background: var(--edge); min-width: 70px; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; }
+.bar span { position: relative; font-size: 10px; padding-left: 3px; color: var(--ink); text-shadow: 1px 1px 0 var(--edge); }
+.oddsfoot { color: var(--muted); font-size: 11px; margin-top: 6px; }
+
+/* ---------- log */
+#log { max-height: 300px; overflow-y: auto; font-size: 12px; }
+#log div { padding: 3px 0; border-bottom: 1px solid #3f2c42; }
+#log .leg { color: var(--gold); }
+#log .exp { color: var(--muted); }
+#log .ovr { color: var(--bad); font-size: 11px; }
+
+/* ---------- modal & toast */
+.modal { position: fixed; inset: 0; background: rgba(10, 6, 14, .78); display: flex; align-items: center; justify-content: center; z-index: 100; }
+.modal .box { width: min(640px, 92vw); max-height: 90vh; overflow-y: auto; }
+.modal h1 { margin: 0 0 12px; }
+.seat { display: grid; grid-template-columns: 22px 1fr 110px 150px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.modal .foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; align-items: center; }
+.modal p { color: var(--muted); }
+#toast {
+  position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 90;
+  background: var(--edge); border: 3px solid var(--gold); padding: 10px 16px; font-size: 13px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); display: none; max-width: 640px;
+}
+.finalrow { display: flex; gap: 10px; align-items: center; margin: 4px 0; }
+.finalrow img { width: 48px; height: 39px; }
+kbd { background: var(--edge); border: 1px solid var(--rim); padding: 0 4px; font-size: 11px; }
+.hint { color: var(--muted); font-size: 11px; }
+
+@media (max-width: 1100px) {
+  main { grid-template-columns: 1fr; }
+}
+a.btn { text-decoration: none; display: inline-block; }
+
+</style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <span id="logo"></span>
+      <div class="turn" id="turn"></div>
+      <a class="btn alt" id="github" href="https://github.com/ema-tambu/camelup" target="_blank" rel="noopener">GitHub</a>
+      <button class="btn alt" id="btnNew">New game</button>
+    </header>
+    <main>
+      <div class="col">
+        <div id="board"></div>
+        <div class="box">
+          <h2>Players</h2>
+          <div id="players"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="box" id="decision"></div>
+        <div class="box">
+          <h2>Odds</h2>
+          <div id="odds"></div>
+        </div>
+        <div class="box">
+          <h2>Log</h2>
+          <div id="log"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast"></div>
+  <div id="modal"></div>
+<script>window.DD_WORKER_SRC = "/*\n * DUNE DERBY - rules module.\n *\n * Pure game logic, no DOM. Works in the browser (attaches to globalThis.DD.Rules)\n * and in Node (module.exports).\n *\n * Board representation\n * --------------------\n * Camels are integers: 0..4 racing camels, 5 white crazy camel, 6 black crazy camel.\n *   pos[c]  space of camel c (1..16 on the track; >16 crossed the finish clockwise,\n *           <1 carried backwards across the finish line by a crazy camel)\n *   h[c]    height inside the stack on that space (0 = bottom)\n * tiles[s]  0 = no spectator tile, +1 = cheering side, -1 = booing side (s = 1..16)\n *\n * Dice are integers: 0..4 racing dice (same index as the camel), 5 the grey die.\n */\n(function (root) {\n  'use strict';\n\n  const TRACK = 16;\n  const NUM_RACERS = 5;\n  const WHITE = 5;\n  const BLACK = 6;\n  const GREY_DIE = 5;\n  const NUM_DICE = 6;\n  const DICE_PER_LEG = 5;\n  const TICKET_VALUES = [5, 3, 2, 2]; // top of the stack first\n  const LADDER = [8, 5, 3, 2, 1];     // payouts for the 1st, 2nd, ... correct finish card\n  const START_MONEY = 3;\n  const COLOR_NAMES = ['blue', 'green', 'red', 'yellow', 'purple', 'white', 'black'];\n\n  // ---------------------------------------------------------------- RNG\n  // mulberry32, state kept as a plain integer inside the game state so that\n  // the whole game can be cloned / undone / replayed deterministically.\n  function nextRandom(state) {\n    let t = (state.rng = (state.rng + 0x6D2B79F5) | 0);\n    t = Math.imul(t ^ (t >>> 15), t | 1);\n    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);\n    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n  }\n  function randInt(state, n) { return Math.floor(nextRandom(state) * n); }\n\n  // ---------------------------------------------------------------- movement core\n  /**\n   * Move `camel` (and everything on top of it) `steps` spaces in its own direction.\n   * Mutates P and H. Handles spectator tiles (cheer: one more space in the camel's\n   * direction, on top; boo: one space back, underneath) and crossing the finish line.\n   *\n   * Returns an integer: bit 0 = crossed the finish line, bits 1.. = space of the\n   * spectator tile that was hit (0 if none).\n   */\n  function moveUnit(P, H, tiles, camel, steps) {\n    const dir = camel >= NUM_RACERS ? -1 : 1;\n    const from = P[camel];\n    const base = H[camel];\n    let dest = from + dir * steps;\n    let unit = 0;\n    let unitSize = 0;\n    for (let c = 0; c < 7; c++) {\n      if (P[c] === from && H[c] >= base) { unit |= 1 << c; unitSize++; }\n    }\n    let hit = 0;\n    let underneath = false;\n    if (dest >= 1 && dest <= TRACK && tiles[dest] !== 0) {\n      hit = dest;\n      underneath = tiles[dest] < 0;\n      dest += dir * tiles[dest];\n    }\n    const crossed = dest > TRACK || dest < 1;\n    if (underneath) {\n      for (let c = 0; c < 7; c++) {\n        if (!(unit & (1 << c)) && P[c] === dest) H[c] += unitSize;\n      }\n      for (let c = 0; c < 7; c++) {\n        if (unit & (1 << c)) { P[c] = dest; H[c] -= base; }\n      }\n    } else {\n      let top = 0;\n      for (let c = 0; c < 7; c++) {\n        if (!(unit & (1 << c)) && P[c] === dest) top++;\n      }\n      for (let c = 0; c < 7; c++) {\n        if (unit & (1 << c)) { P[c] = dest; H[c] = H[c] - base + top; }\n      }\n    }\n    return (hit << 1) | (crossed ? 1 : 0);\n  }\n\n  /** Is there at least one racing camel sitting (anywhere) above crazy camel c? */\n  function carriesRacer(P, H, c) {\n    for (let r = 0; r < NUM_RACERS; r++) {\n      if (P[r] === P[c] && H[r] > H[c]) return true;\n    }\n    return false;\n  }\n\n  /**\n   * Which crazy camel moves when the grey die shows `shown` (WHITE or BLACK).\n   * Exceptions from the rulebook:\n   *  1. if only one crazy camel carries racing camels, move that one;\n   *  2. if one crazy camel sits directly on the other, move the top one.\n   */\n  function crazyToMove(P, H, shown) {\n    const w = carriesRacer(P, H, WHITE);\n    const b = carriesRacer(P, H, BLACK);\n    if (w && !b) return WHITE;\n    if (b && !w) return BLACK;\n    if (P[WHITE] === P[BLACK]) {\n      if (H[WHITE] === H[BLACK] + 1) return WHITE;\n      if (H[BLACK] === H[WHITE] + 1) return BLACK;\n    }\n    return shown;\n  }\n\n  /** Racing camels ordered from leader to last. */\n  function ranking(P, H) {\n    const r = [0, 1, 2, 3, 4];\n    r.sort((a, b) => (P[b] - P[a]) || (H[b] - H[a]));\n    return r;\n  }\n\n  /** Camels on a space, bottom first. */\n  function stackAt(state, space) {\n    const out = [];\n    for (let c = 0; c < 7; c++) if (state.pos[c] === space) out.push(c);\n    out.sort((a, b) => state.h[a] - state.h[b]);\n    return out;\n  }\n\n  // ---------------------------------------------------------------- game state\n  function newGame(opts) {\n    const players = opts.players.map((p, i) => ({\n      name: p.name || `P${i + 1}`,\n      kind: p.kind || 'bot',\n      level: p.level || 2,\n      money: START_MONEY,\n      legTickets: [],\n      pyramidTickets: 0,\n      finishCards: [true, true, true, true, true],\n      tile: null,\n    }));\n    if (players.length < 2 || players.length > 5) throw new Error('2 to 5 players supported');\n    const state = {\n      track: TRACK,\n      players,\n      pos: [0, 0, 0, 0, 0, 0, 0],\n      h: [0, 0, 0, 0, 0, 0, 0],\n      tiles: new Array(TRACK + 1).fill(0),\n      tileOwner: new Array(TRACK + 1).fill(-1),\n      ticketStacks: [0, 1, 2, 3, 4].map(() => TICKET_VALUES.slice()),\n      pyramidTicketsLeft: DICE_PER_LEG,\n      revealed: [],\n      winnerPile: [],\n      loserPile: [],\n      current: 0,\n      startPlayer: 0,\n      leg: 1,\n      turn: 0,\n      gameOver: false,\n      result: null,\n      rng: (opts.seed >>> 0) || 1,\n      seed: (opts.seed >>> 0) || 1,\n    };\n    if (opts.setup) {\n      // explicit setup: [{camel, space}] in stacking order (bottom first)\n      for (const { camel, space } of opts.setup) placeOnTop(state, camel, space);\n    } else {\n      // racing camels: roll each racing die, stack in rolling order\n      const order = shuffle(state, [0, 1, 2, 3, 4]);\n      for (const c of order) placeOnTop(state, c, 1 + randInt(state, 3));\n      // crazy camels: grey die twice, 1 -> 16, 2 -> 15, 3 -> 14\n      const crazyOrder = randInt(state, 2) ? [WHITE, BLACK] : [BLACK, WHITE];\n      for (const c of crazyOrder) placeOnTop(state, c, TRACK + 1 - (1 + randInt(state, 3)));\n    }\n    return state;\n  }\n\n  function placeOnTop(state, camel, space) {\n    let top = 0;\n    for (let c = 0; c < 7; c++) if (c !== camel && state.pos[c] === space) top++;\n    state.pos[camel] = space;\n    state.h[camel] = top;\n  }\n\n  function shuffle(state, arr) {\n    for (let i = arr.length - 1; i > 0; i--) {\n      const j = randInt(state, i + 1);\n      [arr[i], arr[j]] = [arr[j], arr[i]];\n    }\n    return arr;\n  }\n\n  function cloneState(s) {\n    return {\n      track: s.track,\n      players: s.players.map((p) => ({\n        name: p.name, kind: p.kind, level: p.level, money: p.money,\n        legTickets: p.legTickets.map((t) => ({ color: t.color, value: t.value })),\n        pyramidTickets: p.pyramidTickets,\n        finishCards: p.finishCards.slice(),\n        tile: p.tile ? { space: p.tile.space, side: p.tile.side } : null,\n      })),\n      pos: s.pos.slice(),\n      h: s.h.slice(),\n      tiles: s.tiles.slice(),\n      tileOwner: s.tileOwner.slice(),\n      ticketStacks: s.ticketStacks.map((t) => t.slice()),\n      pyramidTicketsLeft: s.pyramidTicketsLeft,\n      revealed: s.revealed.map((r) => Object.assign({}, r)),\n      winnerPile: s.winnerPile.map((c) => Object.assign({}, c)),\n      loserPile: s.loserPile.map((c) => Object.assign({}, c)),\n      current: s.current,\n      startPlayer: s.startPlayer,\n      leg: s.leg,\n      turn: s.turn,\n      gameOver: s.gameOver,\n      result: s.result,\n      rng: s.rng,\n      seed: s.seed,\n      deferFinal: s.deferFinal || false,\n    };\n  }\n\n  /** Dice still inside the pyramid. */\n  function diceInPyramid(state) {\n    const out = [];\n    for (let d = 0; d < NUM_DICE; d++) {\n      if (!state.revealed.some((r) => r.die === d)) out.push(d);\n    }\n    return out;\n  }\n\n  // ---------------------------------------------------------------- legal actions\n  /**\n   * Actions:\n   *  {type:'ticket', color}\n   *  {type:'pyramid', outcome?:{die, value, shown?}}   (outcome forced: used by the engine)\n   *  {type:'tile', space, side}                         side +1 cheer / -1 boo\n   *  {type:'overall', pile:'winner'|'loser', color}\n   */\n  function legalTileSpaces(state, player) {\n    const out = [];\n    const own = state.players[player].tile;\n    for (let s = 2; s <= TRACK; s++) {\n      if (own && own.space === s) continue;\n      if (state.tiles[s] !== 0) continue;\n      let occupied = false;\n      for (let c = 0; c < 7; c++) if (state.pos[c] === s) { occupied = true; break; }\n      if (occupied) continue;\n      let adjacent = false;\n      for (const t of [s - 1, s + 1]) {\n        if (t >= 1 && t <= TRACK && state.tiles[t] !== 0 && state.tileOwner[t] !== player) adjacent = true;\n      }\n      if (adjacent) continue;\n      out.push(s);\n    }\n    return out;\n  }\n\n  function legalActions(state) {\n    if (state.gameOver) return [];\n    const p = state.current;\n    const acts = [];\n    for (let c = 0; c < NUM_RACERS; c++) {\n      if (state.ticketStacks[c].length) acts.push({ type: 'ticket', color: c });\n    }\n    if (state.pyramidTicketsLeft > 0) acts.push({ type: 'pyramid' });\n    for (const s of legalTileSpaces(state, p)) {\n      acts.push({ type: 'tile', space: s, side: 1 });\n      acts.push({ type: 'tile', space: s, side: -1 });\n    }\n    const pl = state.players[p];\n    for (let c = 0; c < NUM_RACERS; c++) {\n      if (pl.finishCards[c]) {\n        acts.push({ type: 'overall', pile: 'winner', color: c });\n        acts.push({ type: 'overall', pile: 'loser', color: c });\n      }\n    }\n    return acts;\n  }\n\n  function isLegal(state, a) {\n    return legalActions(state).some((b) => sameAction(a, b));\n  }\n\n  function sameAction(a, b) {\n    if (a.type !== b.type) return false;\n    switch (a.type) {\n      case 'ticket': return a.color === b.color;\n      case 'pyramid': return true;\n      case 'tile': return a.space === b.space && a.side === b.side;\n      case 'overall': return a.pile === b.pile && a.color === b.color;\n    }\n    return false;\n  }\n\n  // ---------------------------------------------------------------- applying actions\n  /**\n   * Apply an action in place. Returns a list of events (for log / animation).\n   */\n  function applyAction(state, action) {\n    if (state.gameOver) throw new Error('game is over');\n    const pi = state.current;\n    const pl = state.players[pi];\n    const events = [];\n    switch (action.type) {\n      case 'ticket': {\n        const stack = state.ticketStacks[action.color];\n        if (!stack.length) throw new Error('no ticket left');\n        const value = stack.shift();\n        pl.legTickets.push({ color: action.color, value });\n        events.push({ type: 'ticket', player: pi, color: action.color, value });\n        break;\n      }\n      case 'tile': {\n        if (!legalTileSpaces(state, pi).includes(action.space)) throw new Error('illegal tile space');\n        if (pl.tile) {\n          state.tiles[pl.tile.space] = 0;\n          state.tileOwner[pl.tile.space] = -1;\n        }\n        pl.tile = { space: action.space, side: action.side };\n        state.tiles[action.space] = action.side;\n        state.tileOwner[action.space] = pi;\n        events.push({ type: 'tile', player: pi, space: action.space, side: action.side });\n        break;\n      }\n      case 'overall': {\n        if (!pl.finishCards[action.color]) throw new Error('finish card already used');\n        pl.finishCards[action.color] = false;\n        const pile = action.pile === 'winner' ? state.winnerPile : state.loserPile;\n        pile.push({ player: pi, color: action.color });\n        events.push({ type: 'overall', player: pi, pile: action.pile, color: action.color });\n        break;\n      }\n      case 'pyramid': {\n        if (state.pyramidTicketsLeft <= 0) throw new Error('no pyramid ticket left');\n        state.pyramidTicketsLeft--;\n        pl.pyramidTickets++;\n        let die, value, shown;\n        if (action.outcome) {\n          ({ die, value, shown } = action.outcome);\n        } else {\n          const inside = diceInPyramid(state);\n          die = inside[randInt(state, inside.length)];\n          value = 1 + randInt(state, 3);\n          shown = die === GREY_DIE ? (randInt(state, 2) ? BLACK : WHITE) : die;\n        }\n        const camel = die === GREY_DIE ? crazyToMove(state.pos, state.h, shown) : die;\n        const from = state.pos[camel];\n        const res = moveUnit(state.pos, state.h, state.tiles, camel, value);\n        const crossed = (res & 1) === 1;\n        const hit = res >> 1;\n        state.revealed.push({ die, value, shown: die === GREY_DIE ? shown : die, moved: camel });\n        events.push({ type: 'roll', player: pi, die, value, shown, camel, from, to: state.pos[camel] });\n        if (hit) {\n          const owner = state.tileOwner[hit];\n          state.players[owner].money += 1;\n          events.push({ type: 'tileCoin', player: owner, space: hit, side: state.tiles[hit] });\n        }\n        if (crossed) {\n          events.push({ type: 'cross', camel });\n          events.push(legScoring(state));\n          events.push(finalScoring(state));\n          state.turn++;\n          return events;\n        }\n        if (state.revealed.length >= DICE_PER_LEG) {\n          events.push(legScoring(state));\n          resetLeg(state, (pi + 1) % state.players.length);\n          state.turn++;\n          state.current = state.startPlayer;\n          return events;\n        }\n        break;\n      }\n      default:\n        throw new Error('unknown action ' + action.type);\n    }\n    state.turn++;\n    state.current = (pi + 1) % state.players.length;\n    return events;\n  }\n\n  function legScoring(state) {\n    const rank = ranking(state.pos, state.h);\n    const first = rank[0];\n    const second = rank[1];\n    const scores = state.players.map((p) => {\n      const items = [];\n      for (const t of p.legTickets) {\n        const amount = t.color === first ? t.value : t.color === second ? 1 : -1;\n        items.push({ kind: 'ticket', color: t.color, value: t.value, amount });\n      }\n      for (let i = 0; i < p.pyramidTickets; i++) items.push({ kind: 'pyramid', amount: 1 });\n      const delta = items.reduce((a, b) => a + b.amount, 0);\n      const before = p.money;\n      p.money = Math.max(0, p.money + delta);\n      return { items, delta, before, after: p.money };\n    });\n    return { type: 'legEnd', leg: state.leg, first, second, scores };\n  }\n\n  function resetLeg(state, startPlayer) {\n    for (const p of state.players) {\n      p.legTickets = [];\n      p.pyramidTickets = 0;\n      p.tile = null;\n    }\n    state.tiles.fill(0);\n    state.tileOwner.fill(-1);\n    state.ticketStacks = [0, 1, 2, 3, 4].map(() => TICKET_VALUES.slice());\n    state.pyramidTicketsLeft = DICE_PER_LEG;\n    state.revealed = [];\n    state.leg++;\n    state.startPlayer = startPlayer;\n  }\n\n  function finalScoring(state) {\n    const rank = ranking(state.pos, state.h);\n    const winner = rank[0];\n    const loser = rank[NUM_RACERS - 1];\n    const detail = { winner: [], loser: [] };\n    // deferFinal: used by the engine on its own (partially hidden) view of the game,\n    // where finish cards are valued separately.\n    const piles = state.deferFinal ? [] : [['winner', state.winnerPile, winner], ['loser', state.loserPile, loser]];\n    for (const [pileName, pile, target] of piles) {\n      let correct = 0;\n      for (const card of pile) {\n        let amount;\n        if (card.color === target) {\n          amount = LADDER[Math.min(correct, LADDER.length - 1)];\n          correct++;\n        } else {\n          amount = -1;\n        }\n        const p = state.players[card.player];\n        p.money = Math.max(0, p.money + amount);\n        detail[pileName].push({ player: card.player, color: card.color, amount });\n      }\n    }\n    const best = Math.max(...state.players.map((p) => p.money));\n    state.gameOver = true;\n    state.result = {\n      winnerCamel: winner,\n      loserCamel: loser,\n      ranking: rank,\n      money: state.players.map((p) => p.money),\n      winners: state.players.map((p, i) => i).filter((i) => state.players[i].money === best),\n    };\n    return { type: 'gameEnd', winner, loser, detail, result: state.result };\n  }\n\n  // ---------------------------------------------------------------- text\n  function colorName(c) { return COLOR_NAMES[c]; }\n\n  function describeAction(a) {\n    switch (a.type) {\n      case 'ticket': return `Bet ${COLOR_NAMES[a.color]} (leg)`;\n      case 'pyramid': return 'Roll the pyramid';\n      case 'tile': return `${a.side > 0 ? 'Cheer' : 'Boo'} tile on ${a.space}`;\n      case 'overall': return `${a.pile === 'winner' ? 'Overall WIN' : 'Overall LOSE'}: ${COLOR_NAMES[a.color]}`;\n    }\n    return '?';\n  }\n\n  const Rules = {\n    TRACK, NUM_RACERS, WHITE, BLACK, GREY_DIE, NUM_DICE, DICE_PER_LEG, TICKET_VALUES, LADDER,\n    START_MONEY, COLOR_NAMES,\n    nextRandom, randInt, moveUnit, carriesRacer, crazyToMove, ranking, stackAt,\n    newGame, cloneState, diceInPyramid, legalTileSpaces, legalActions, isLegal, sameAction,\n    applyAction, colorName, describeAction,\n  };\n\n  if (typeof module === 'object' && module.exports) module.exports = Rules;\n  else (root.DD = root.DD || {}).Rules = Rules;\n})(typeof globalThis !== 'undefined' ? globalThis : this);\n\n/*\n * DUNE DERBY - decision engine.\n *\n *  - legInfo():   exact enumeration of every way the current leg can still play out\n *                 (which dice come out, in which order, with which value). Gives the\n *                 probability of each camel being 1st / 2nd at the end of the leg, the\n *                 probability that the race ends during this leg, and the expected number\n *                 of camel units landing on each spectator tile.\n *  - gameMC():    Monte Carlo over the rest of the race for overall winner / loser odds.\n *  - decide():    scores every action by expected money (\"equity\") and looks ahead a few\n *                 plies (max^n search with chance nodes for the pyramid), where every\n *                 player maximises its equity minus the average equity of the others.\n *\n * Bots never peek at hidden information: other players' finish cards are masked out\n * before the search starts.\n */\n(function (root) {\n  'use strict';\n  const R = (typeof module === 'object' && module.exports) ? require('./rules.js') : root.DD.Rules;\n  const { TRACK, NUM_RACERS, WHITE, BLACK, GREY_DIE, NUM_DICE, DICE_PER_LEG, LADDER } = R;\n  const moveUnit = R.moveUnit;\n  const crazyToMove = R.crazyToMove;\n\n  // ------------------------------------------------------------ exact leg enumeration\n  const MAXD = 8;\n  const PB = []; const HB = [];\n  for (let i = 0; i < MAXD; i++) { PB.push(new Int8Array(7)); HB.push(new Int8Array(7)); }\n  const TILES = new Int8Array(TRACK + 2);\n\n  function legKey(s) {\n    let mask = 0;\n    for (const r of s.revealed) mask |= 1 << r.die;\n    return s.pos.join(',') + '|' + s.h.join(',') + '|' + s.tiles.join('') + '|' + mask;\n  }\n\n  const legCache = new Map();\n  const LEG_CACHE_MAX = 20000;\n  let leavesCounter = 0;\n\n  function legInfo(s) {\n    const key = legKey(s);\n    let info = legCache.get(key);\n    if (info) return info;\n    info = computeLegInfo(s);\n    if (legCache.size >= LEG_CACHE_MAX) legCache.delete(legCache.keys().next().value);\n    legCache.set(key, info);\n    return info;\n  }\n\n  function computeLegInfo(s) {\n    const first = new Float64Array(NUM_RACERS);\n    const second = new Float64Array(NUM_RACERS);\n    const winEnd = new Float64Array(NUM_RACERS);\n    const loseEnd = new Float64Array(NUM_RACERS);\n    const hits = new Float64Array(TRACK + 2);   // expected landings on each existing tile\n    const land = new Float64Array(TRACK + 2);   // expected unit landings per space (before tile effects)\n    let endProb = 0;\n    let leaves = 0;\n\n    for (let c = 0; c < 7; c++) { PB[0][c] = s.pos[c]; HB[0][c] = s.h[c]; }\n    TILES.fill(0);\n    for (let i = 1; i <= TRACK; i++) TILES[i] = s.tiles[i];\n    let mask = 0;\n    for (let d = 0; d < NUM_DICE; d++) mask |= 1 << d;\n    for (const r of s.revealed) mask &= ~(1 << r.die);\n    const drawsLeft = DICE_PER_LEG - s.revealed.length;\n\n    function record(P, H, p, ended) {\n      leaves++;\n      // find 1st, 2nd and last racing camel\n      let a = -1, b = -1, z = -1;\n      for (let c = 0; c < NUM_RACERS; c++) {\n        if (a < 0 || P[c] > P[a] || (P[c] === P[a] && H[c] > H[a])) { b = a; a = c; }\n        else if (b < 0 || P[c] > P[b] || (P[c] === P[b] && H[c] > H[b])) { b = c; }\n        if (z < 0 || P[c] < P[z] || (P[c] === P[z] && H[c] < H[z])) z = c;\n      }\n      first[a] += p; second[b] += p;\n      if (ended) { endProb += p; winEnd[a] += p; loseEnd[z] += p; }\n    }\n\n    function step(d, camel, value, p, m, left) {\n      const P = PB[d + 1], H = HB[d + 1];\n      P.set(PB[d]); H.set(HB[d]);\n      const dest = P[camel] + (camel >= NUM_RACERS ? -value : value);\n      if (dest >= 1 && dest <= TRACK) land[dest] += p;\n      const res = moveUnit(P, H, TILES, camel, value);\n      if (res > 1) hits[res >> 1] += p;\n      if (res & 1) record(P, H, p, true);\n      else if (left === 0) record(P, H, p, false);\n      else rec(d + 1, m, left, p);\n    }\n\n    function rec(d, m, left, p) {\n      let n = 0;\n      for (let x = m; x; x &= x - 1) n++;\n      const pd = p / n;\n      for (let die = 0; die < NUM_DICE; die++) {\n        if (!(m & (1 << die))) continue;\n        const m2 = m & ~(1 << die);\n        if (die !== GREY_DIE) {\n          for (let v = 1; v <= 3; v++) step(d, die, v, pd / 3, m2, left - 1);\n        } else {\n          const cw = crazyToMove(PB[d], HB[d], WHITE);\n          const cb = crazyToMove(PB[d], HB[d], BLACK);\n          if (cw === cb) {\n            for (let v = 1; v <= 3; v++) step(d, cw, v, pd / 3, m2, left - 1);\n          } else {\n            for (let v = 1; v <= 3; v++) {\n              step(d, cw, v, pd / 6, m2, left - 1);\n              step(d, cb, v, pd / 6, m2, left - 1);\n            }\n          }\n        }\n      }\n    }\n\n    if (drawsLeft <= 0) record(PB[0], HB[0], 1, false);\n    else rec(0, mask, drawsLeft, 1);\n    leavesCounter += leaves;\n    return { first, second, winEnd, loseEnd, endProb, hits, land, leaves };\n  }\n\n  // ------------------------------------------------------------ Monte Carlo race\n  function makeRng(seed) {\n    let a = seed >>> 0;\n    return function () {\n      a = (a + 0x6D2B79F5) | 0;\n      let t = Math.imul(a ^ (a >>> 15), a | 1);\n      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);\n      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;\n    };\n  }\n\n  /**\n   * Overall winner / loser probabilities by simulating dice until a camel crosses the line.\n   * Spectator tiles of the current leg are honoured; future legs assume no tiles.\n   */\n  function gameMC(s, sims, seed) {\n    const rand = makeRng(seed);\n    const win = new Float64Array(NUM_RACERS);\n    const lose = new Float64Array(NUM_RACERS);\n    const P = new Int8Array(7), H = new Int8Array(7);\n    const tiles = new Int8Array(TRACK + 2);\n    const noTiles = new Int8Array(TRACK + 2);\n    let startMask = 0;\n    for (let d = 0; d < NUM_DICE; d++) startMask |= 1 << d;\n    for (const r of s.revealed) startMask &= ~(1 << r.die);\n    const startLeft = DICE_PER_LEG - s.revealed.length;\n    const dice = new Int8Array(NUM_DICE);\n    let legsTotal = 0;\n    for (let i = 1; i <= TRACK; i++) tiles[i] = s.tiles[i];\n    for (let k = 0; k < sims; k++) {\n      for (let c = 0; c < 7; c++) { P[c] = s.pos[c]; H[c] = s.h[c]; }\n      let m = startMask, left = startLeft, t = tiles, legs = 0;\n      for (let guard = 0; guard < 500; guard++) {\n        if (left === 0) { m = (1 << NUM_DICE) - 1; left = DICE_PER_LEG; t = noTiles; legs++; }\n        let n = 0;\n        for (let d = 0; d < NUM_DICE; d++) if (m & (1 << d)) dice[n++] = d;\n        const die = dice[(rand() * n) | 0];\n        const v = 1 + ((rand() * 3) | 0);\n        const camel = die === GREY_DIE ? crazyToMove(P, H, rand() < 0.5 ? WHITE : BLACK) : die;\n        m &= ~(1 << die); left--;\n        if (moveUnit(P, H, t, camel, v) & 1) {\n          const rk = R.ranking(P, H);\n          win[rk[0]]++; lose[rk[NUM_RACERS - 1]]++;\n          break;\n        }\n      }\n      legsTotal += legs;\n    }\n    for (let c = 0; c < NUM_RACERS; c++) { win[c] /= sims; lose[c] /= sims; }\n    return { win, lose, expLegs: legsTotal / sims, sims };\n  }\n\n  // ------------------------------------------------------------ equity\n  function binom(n, k) {\n    let r = 1;\n    for (let i = 1; i <= k; i++) r = r * (n - k + i) / i;\n    return r;\n  }\n  function ladderAt(i) { return LADDER[Math.min(i, LADDER.length - 1)]; }\n\n  /**\n   * Expected value of a finish card of `color` placed at index `k` of `pile`.\n   *   pc: probability the card is correct\n   *   q:  probability that an earlier card whose colour we cannot see is also `color`\n   */\n  function finishCardEV(pile, k, color, pc, q, ctx) {\n    let known = 0, unknown = 0;\n    for (let i = 0; i < k; i++) {\n      const c = pile[i];\n      if (c.color < 0) unknown++;\n      else if (c.color === color) known++;\n    }\n    let eWin = 0;\n    for (let j = 0; j <= unknown; j++) {\n      eWin += binom(unknown, j) * Math.pow(q, j) * Math.pow(1 - q, unknown - j) * ladderAt(known + j);\n    }\n    return pc * eWin - (1 - pc);\n  }\n\n  function ticketEV(info, color, value) {\n    const p1 = info.first[color], p2 = info.second[color];\n    return value * p1 + p2 - (1 - p1 - p2);\n  }\n\n  /** Probability that `color` wins/loses the whole race, as seen in state s. */\n  function overallProb(ctx, s, pile, color) {\n    if (s.gameOver) {\n      return pile === 'winner' ? (s.result.winnerCamel === color ? 1 : 0) : (s.result.loserCamel === color ? 1 : 0);\n    }\n    return pile === 'winner' ? ctx.mc.win[color] : ctx.mc.lose[color];\n  }\n\n  /**\n   * Value of still holding the finish card of `color`: it can be played later, with\n   * better information. Roughly the payout of a late correct card (~2.5) times the chance\n   * that colour ends up winner or loser, fading out as the race approaches its end.\n   */\n  function cardOptionValue(ctx, s, color) {\n    if (s.gameOver) return 0;\n    const fade = Math.max(0, Math.min(1, ctx.mc.expLegs / ctx.optionFadeLegs));\n    return ctx.optionPayout * (ctx.mc.win[color] + ctx.mc.lose[color]) * fade;\n  }\n\n  /**\n   * Leaf \"quiescence\": players will grab every leg ticket worth more than the +1 of the\n   * pyramid in turn order, so the value of being early in the turn order is counted the\n   * same way whatever the search depth (no horizon effect around the end of a leg).\n   */\n  function rushTickets(s, info, vec) {\n    const n = s.players.length;\n    const ptr = [0, 0, 0, 0, 0];\n    let p = s.current;\n    for (let k = 0; k < 20; k++) {\n      let best = 1, bc = -1;\n      for (let c = 0; c < NUM_RACERS; c++) {\n        const st = s.ticketStacks[c];\n        if (ptr[c] < st.length) {\n          const v = ticketEV(info, c, st[ptr[c]]);\n          if (v > best) { best = v; bc = c; }\n        }\n      }\n      if (bc < 0) break;\n      vec[p] += best;\n      ptr[bc]++;\n      p = (p + 1) % n;\n    }\n  }\n\n  /** Expected final money for every player, as far as the observer can tell. */\n  function equities(ctx, s, infoHint, noRush) {\n    const info = s.gameOver ? null : (infoHint || legInfo(s));\n    const out = new Float64Array(s.players.length);\n    for (let i = 0; i < s.players.length; i++) {\n      const p = s.players[i];\n      let e = p.money + p.pyramidTickets;\n      if (s.gameOver) {\n        // leg scoring has already been applied by the rules\n        e = p.money;\n      } else {\n        for (const t of p.legTickets) e += ticketEV(info, t.color, t.value);\n        if (p.tile) e += info.hits[p.tile.space];\n      }\n      for (const [name, pile] of [['winner', s.winnerPile], ['loser', s.loserPile]]) {\n        for (let k = 0; k < pile.length; k++) {\n          const card = pile[k];\n          if (card.player !== i || card.color < 0) continue;\n          const pc = overallProb(ctx, s, name, card.color);\n          const q = name === 'winner' ? ctx.mc.win[card.color] : ctx.mc.lose[card.color];\n          e += finishCardEV(pile, k, card.color, pc, q, ctx);\n        }\n      }\n      // every player values the finish cards still in hand (for opponents the view only\n      // knows whether they hold any, so this is a constant that cancels out except when\n      // they spend a card in the search)\n      for (let c = 0; c < NUM_RACERS; c++) if (p.finishCards[c]) e += cardOptionValue(ctx, s, c);\n      out[i] = e;\n    }\n    if (!s.gameOver && !noRush) rushTickets(s, info, out);\n    return out;\n  }\n\n  /** Player i's equity minus the average equity of the other players. */\n  function utility(vec, i, ctx) {\n    if (vec.length < 2 || (ctx && ctx.selfish)) return vec[i];\n    let sum = 0;\n    for (let j = 0; j < vec.length; j++) if (j !== i) sum += vec[j];\n    return vec[i] - sum / (vec.length - 1);\n  }\n\n  // ------------------------------------------------------------ search\n  /** All possible results of rolling the pyramid, with probabilities. */\n  function pyramidOutcomes(s) {\n    const inside = R.diceInPyramid(s);\n    const n = inside.length;\n    const out = [];\n    for (const die of inside) {\n      if (die !== GREY_DIE) {\n        for (let v = 1; v <= 3; v++) out.push({ outcome: { die, value: v, shown: die }, p: 1 / (3 * n) });\n      } else {\n        const cw = crazyToMove(s.pos, s.h, WHITE);\n        const cb = crazyToMove(s.pos, s.h, BLACK);\n        for (let v = 1; v <= 3; v++) {\n          if (cw === cb) out.push({ outcome: { die, value: v, shown: WHITE }, p: 1 / (3 * n) });\n          else {\n            out.push({ outcome: { die, value: v, shown: WHITE }, p: 1 / (6 * n) });\n            out.push({ outcome: { die, value: v, shown: BLACK }, p: 1 / (6 * n) });\n          }\n        }\n      }\n    }\n    return out;\n  }\n\n  /** Quick, one-ply estimate of an action's value for the mover (used to prune inner nodes). */\n  function quickValue(ctx, s, info, a) {\n    const me = s.current;\n    switch (a.type) {\n      case 'ticket': return ticketEV(info, a.color, s.ticketStacks[a.color][0]);\n      case 'pyramid': return 1;\n      case 'tile': return info.land[a.space];\n      case 'overall': {\n        const pile = a.pile === 'winner' ? s.winnerPile : s.loserPile;\n        const pc = overallProb(ctx, s, a.pile, a.color);\n        return finishCardEV(pile, pile.length, a.color, pc, pc, ctx);\n      }\n    }\n    return 0;\n  }\n\n  /** Candidate actions. At the root everything sensible is considered, deeper we prune. */\n  function candidates(ctx, s, info, isRoot) {\n    const all = R.legalActions(s);\n    const tickets = all.filter((a) => a.type === 'ticket');\n    const pyr = all.filter((a) => a.type === 'pyramid');\n    let tiles = all.filter((a) => a.type === 'tile' && info.land[a.space] > 1e-9);\n    const overall = all.filter((a) => a.type === 'overall');\n    // tile spots ranked by how often a camel unit lands there\n    const spots = [...new Set(tiles.map((a) => a.space))].sort((x, y) => info.land[y] - info.land[x]);\n    const keep = new Set(spots.slice(0, isRoot ? ctx.rootTileSpots : 2));\n    tiles = tiles.filter((a) => keep.has(a.space) && (isRoot || a.side > 0));\n    if (!isRoot) {\n      // a tile move must be worth something, otherwise bots could stall forever by\n      // shuffling their tiles instead of rolling\n      const own = s.players[s.current].tile;\n      const ownHits = own ? info.hits[own.space] : 0;\n      tiles = tiles.filter((a) => info.land[a.space] - ownHits >= ctx.minTileGain);\n    }\n    let ov = overall;\n    if (!isRoot) {\n      const scored = overall.map((a) => ({ a, v: quickValue(ctx, s, info, a) }));\n      ov = [];\n      for (const pile of ['winner', 'loser']) {\n        const best = scored.filter((x) => x.a.pile === pile).sort((x, y) => y.v - x.v)[0];\n        if (best && best.v > 0) ov.push(best.a);\n      }\n    }\n    return tickets.concat(pyr, tiles, ov);\n  }\n\n  /**\n   * Expected equity vector after `a` is played in s and `depth` more plies are searched.\n   * approxTile: evaluate a tile placement without re-enumerating the leg (inner nodes).\n   */\n  function valueOf(ctx, s, a, depth, parentInfo, approxTile, trace) {\n    if (a.type === 'pyramid') {\n      const vec = new Float64Array(s.players.length);\n      for (const { outcome, p } of pyramidOutcomes(s)) {\n        const child = R.cloneState(s);\n        R.applyAction(child, { type: 'pyramid', outcome });\n        const v = evalNode(ctx, child, depth, null, null);\n        for (let i = 0; i < vec.length; i++) vec[i] += p * v[i];\n      }\n      return vec;\n    }\n    const child = R.cloneState(s);\n    R.applyAction(child, a);\n    let hint = null;\n    if (a.type === 'tile' && approxTile) {\n      hint = Object.assign({}, parentInfo, { hits: Float64Array.from(parentInfo.land) });\n      if (s.players[s.current].tile) hint.hits[s.players[s.current].tile.space] = 0;\n    } else if (a.type !== 'tile') {\n      hint = parentInfo; // tickets / finish cards do not change the dice odds\n    }\n    return evalNode(ctx, child, depth, hint, trace);\n  }\n\n  function evalNode(ctx, s, depth, hint, trace) {\n    ctx.nodes++;\n    if (depth <= 0 || s.gameOver) return equities(ctx, s, hint, ctx.noRush);\n    const info = hint || legInfo(s);\n    const mover = s.current;\n    let best = null, bestU = -Infinity, bestA = null;\n    for (const a of candidates(ctx, s, info, false)) {\n      const v = valueOf(ctx, s, a, depth - 1, info, true, null);\n      const u = utility(v, mover, ctx);\n      if (u > bestU + 1e-12) { bestU = u; best = v; bestA = a; }\n    }\n    if (trace) { trace.reply = bestA; trace.replyPlayer = mover; }\n    return best || equities(ctx, s, info);\n  }\n\n  /**\n   * Copy of the state as player `me` sees it: the colours of other players' finish cards\n   * are hidden (on the piles and in their hands: we only know how many they still hold).\n   */\n  function viewFor(s, me) {\n    const v = R.cloneState(s);\n    for (const pile of [v.winnerPile, v.loserPile]) {\n      for (const c of pile) if (c.player !== me) c.color = -1;\n    }\n    v.players.forEach((p, i) => {\n      if (i !== me) {\n        const any = p.finishCards.some(Boolean);\n        p.finishCards = p.finishCards.map(() => any);\n      }\n    });\n    v.deferFinal = true;\n    return v;\n  }\n\n  const DEFAULTS = { mcSims: 20000, rootTileSpots: 8, optionPayout: 2.5, optionFadeLegs: 3, minTileGain: 0.05 };\n\n  /**\n   * Choose an action for the current player.\n   * Returns { action, ranked:[{action, ev, score, reply}], leg, race, stats }.\n   *   ev:    expected money gained by the action itself (one ply)\n   *   score: gain in (own equity - average opponent equity) after the lookahead\n   */\n  function decide(state, options) {\n    const opts = Object.assign({}, DEFAULTS, options || {});\n    const me = state.current;\n    const depth = opts.depth || state.players[me].level || 2;\n    const t0 = Date.now();\n    leavesCounter = 0;\n    const view = viewFor(state, me);\n    const ctx = Object.assign({ nodes: 0, observer: me }, opts);\n    ctx.mc = gameMC(view, opts.mcSims, (state.rng ^ 0x5bd1e995) >>> 0);\n    const info = legInfo(view);\n    const base = equities(ctx, view, info);\n    const baseU = utility(base, me, ctx);\n    const base0 = equities(ctx, view, info, true);\n    const ranked = [];\n    for (const a of candidates(ctx, view, info, true)) {\n      // immediate expected gain of the action alone (no lookahead, no ticket rush)\n      ctx.noRush = true;\n      const v0 = valueOf(ctx, view, a, 0, info, false, null);\n      ctx.noRush = false;\n      // anti-stall: never place / move a spectator tile that is (almost) worthless\n      if (a.type === 'tile' && v0[me] - base0[me] < ctx.minTileGain) continue;\n      const v1 = valueOf(ctx, view, a, 0, info, false, null);\n      const trace = {};\n      const vd = depth > 1 ? valueOf(ctx, view, a, depth - 1, info, false, trace) : v1;\n      ranked.push({\n        action: a,\n        ev: v0[me] - base0[me],\n        detail: actionDetail(ctx, view, a, info),\n        score: utility(vd, me, ctx) - baseU,\n        reply: trace.reply || null,\n        replyPlayer: trace.replyPlayer,\n      });\n    }\n    ranked.sort((x, y) => (y.score - x.score) || (y.ev - x.ev));\n    return {\n      player: me,\n      depth,\n      action: ranked[0].action,\n      ranked,\n      leg: info,\n      race: ctx.mc,\n      stats: { ms: Date.now() - t0, nodes: ctx.nodes, leaves: leavesCounter },\n    };\n  }\n\n  /** Numbers behind an action, for the explanation shown in the UI. */\n  function actionDetail(ctx, s, a, info) {\n    const d = {};\n    if (a.type === 'ticket') {\n      d.value = s.ticketStacks[a.color][0];\n      d.p1 = info.first[a.color];\n      d.p2 = info.second[a.color];\n    } else if (a.type === 'tile') {\n      const child = R.cloneState(s);\n      R.applyAction(child, a);\n      d.coins = legInfo(child).hits[a.space];\n    } else if (a.type === 'overall') {\n      const pile = a.pile === 'winner' ? s.winnerPile : s.loserPile;\n      d.p = a.pile === 'winner' ? ctx.mc.win[a.color] : ctx.mc.lose[a.color];\n      d.ahead = pile.length;\n      d.cardEV = finishCardEV(pile, pile.length, a.color, d.p, d.p, ctx);\n      d.option = cardOptionValue(ctx, s, a.color);\n    } else if (a.type === 'pyramid') {\n      d.endsLeg = s.revealed.length === DICE_PER_LEG - 1;\n    }\n    return d;\n  }\n\n  /** Odds for display only (no decision). */\n  function analyse(state) {\n    const view = R.cloneState(state);\n    return { leg: legInfo(view), race: gameMC(view, DEFAULTS.mcSims, (state.rng ^ 0x1234567) >>> 0) };\n  }\n\n  const Engine = {\n    legInfo, computeLegInfo, gameMC, equities, utility, decide, analyse, pyramidOutcomes,\n    ticketEV, finishCardEV, viewFor, legCache,\n  };\n  if (typeof module === 'object' && module.exports) module.exports = Engine;\n  else (root.DD = root.DD || {}).Engine = Engine;\n})(typeof globalThis !== 'undefined' ? globalThis : this);\n";</script>
+<script>
+/*
+ * DUNE DERBY - rules module.
+ *
+ * Pure game logic, no DOM. Works in the browser (attaches to globalThis.DD.Rules)
+ * and in Node (module.exports).
+ *
+ * Board representation
+ * --------------------
+ * Camels are integers: 0..4 racing camels, 5 white crazy camel, 6 black crazy camel.
+ *   pos[c]  space of camel c (1..16 on the track; >16 crossed the finish clockwise,
+ *           <1 carried backwards across the finish line by a crazy camel)
+ *   h[c]    height inside the stack on that space (0 = bottom)
+ * tiles[s]  0 = no spectator tile, +1 = cheering side, -1 = booing side (s = 1..16)
+ *
+ * Dice are integers: 0..4 racing dice (same index as the camel), 5 the grey die.
+ */
+(function (root) {
+  'use strict';
+
+  const TRACK = 16;
+  const NUM_RACERS = 5;
+  const WHITE = 5;
+  const BLACK = 6;
+  const GREY_DIE = 5;
+  const NUM_DICE = 6;
+  const DICE_PER_LEG = 5;
+  const TICKET_VALUES = [5, 3, 2, 2]; // top of the stack first
+  const LADDER = [8, 5, 3, 2, 1];     // payouts for the 1st, 2nd, ... correct finish card
+  const START_MONEY = 3;
+  const COLOR_NAMES = ['blue', 'green', 'red', 'yellow', 'purple', 'white', 'black'];
+
+  // ---------------------------------------------------------------- RNG
+  // mulberry32, state kept as a plain integer inside the game state so that
+  // the whole game can be cloned / undone / replayed deterministically.
+  function nextRandom(state) {
+    let t = (state.rng = (state.rng + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function randInt(state, n) { return Math.floor(nextRandom(state) * n); }
+
+  // ---------------------------------------------------------------- movement core
+  /**
+   * Move `camel` (and everything on top of it) `steps` spaces in its own direction.
+   * Mutates P and H. Handles spectator tiles (cheer: one more space in the camel's
+   * direction, on top; boo: one space back, underneath) and crossing the finish line.
+   *
+   * Returns an integer: bit 0 = crossed the finish line, bits 1.. = space of the
+   * spectator tile that was hit (0 if none).
+   */
+  function moveUnit(P, H, tiles, camel, steps) {
+    const dir = camel >= NUM_RACERS ? -1 : 1;
+    const from = P[camel];
+    const base = H[camel];
+    let dest = from + dir * steps;
+    let unit = 0;
+    let unitSize = 0;
+    for (let c = 0; c < 7; c++) {
+      if (P[c] === from && H[c] >= base) { unit |= 1 << c; unitSize++; }
+    }
+    let hit = 0;
+    let underneath = false;
+    if (dest >= 1 && dest <= TRACK && tiles[dest] !== 0) {
+      hit = dest;
+      underneath = tiles[dest] < 0;
+      dest += dir * tiles[dest];
+    }
+    const crossed = dest > TRACK || dest < 1;
+    if (underneath) {
+      for (let c = 0; c < 7; c++) {
+        if (!(unit & (1 << c)) && P[c] === dest) H[c] += unitSize;
+      }
+      for (let c = 0; c < 7; c++) {
+        if (unit & (1 << c)) { P[c] = dest; H[c] -= base; }
+      }
+    } else {
+      let top = 0;
+      for (let c = 0; c < 7; c++) {
+        if (!(unit & (1 << c)) && P[c] === dest) top++;
+      }
+      for (let c = 0; c < 7; c++) {
+        if (unit & (1 << c)) { P[c] = dest; H[c] = H[c] - base + top; }
+      }
+    }
+    return (hit << 1) | (crossed ? 1 : 0);
+  }
+
+  /** Is there at least one racing camel sitting (anywhere) above crazy camel c? */
+  function carriesRacer(P, H, c) {
+    for (let r = 0; r < NUM_RACERS; r++) {
+      if (P[r] === P[c] && H[r] > H[c]) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Which crazy camel moves when the grey die shows `shown` (WHITE or BLACK).
+   * Exceptions from the rulebook:
+   *  1. if only one crazy camel carries racing camels, move that one;
+   *  2. if one crazy camel sits directly on the other, move the top one.
+   */
+  function crazyToMove(P, H, shown) {
+    const w = carriesRacer(P, H, WHITE);
+    const b = carriesRacer(P, H, BLACK);
+    if (w && !b) return WHITE;
+    if (b && !w) return BLACK;
+    if (P[WHITE] === P[BLACK]) {
+      if (H[WHITE] === H[BLACK] + 1) return WHITE;
+      if (H[BLACK] === H[WHITE] + 1) return BLACK;
+    }
+    return shown;
+  }
+
+  /** Racing camels ordered from leader to last. */
+  function ranking(P, H) {
+    const r = [0, 1, 2, 3, 4];
+    r.sort((a, b) => (P[b] - P[a]) || (H[b] - H[a]));
+    return r;
+  }
+
+  /** Camels on a space, bottom first. */
+  function stackAt(state, space) {
+    const out = [];
+    for (let c = 0; c < 7; c++) if (state.pos[c] === space) out.push(c);
+    out.sort((a, b) => state.h[a] - state.h[b]);
+    return out;
+  }
+
+  // ---------------------------------------------------------------- game state
+  function newGame(opts) {
+    const players = opts.players.map((p, i) => ({
+      name: p.name || `P${i + 1}`,
+      kind: p.kind || 'bot',
+      level: p.level || 2,
+      money: START_MONEY,
+      legTickets: [],
+      pyramidTickets: 0,
+      finishCards: [true, true, true, true, true],
+      tile: null,
+    }));
+    if (players.length < 2 || players.length > 5) throw new Error('2 to 5 players supported');
+    const state = {
+      track: TRACK,
+      players,
+      pos: [0, 0, 0, 0, 0, 0, 0],
+      h: [0, 0, 0, 0, 0, 0, 0],
+      tiles: new Array(TRACK + 1).fill(0),
+      tileOwner: new Array(TRACK + 1).fill(-1),
+      ticketStacks: [0, 1, 2, 3, 4].map(() => TICKET_VALUES.slice()),
+      pyramidTicketsLeft: DICE_PER_LEG,
+      revealed: [],
+      winnerPile: [],
+      loserPile: [],
+      current: 0,
+      startPlayer: 0,
+      leg: 1,
+      turn: 0,
+      gameOver: false,
+      result: null,
+      rng: (opts.seed >>> 0) || 1,
+      seed: (opts.seed >>> 0) || 1,
+    };
+    if (opts.setup) {
+      // explicit setup: [{camel, space}] in stacking order (bottom first)
+      for (const { camel, space } of opts.setup) placeOnTop(state, camel, space);
+    } else {
+      // racing camels: roll each racing die, stack in rolling order
+      const order = shuffle(state, [0, 1, 2, 3, 4]);
+      for (const c of order) placeOnTop(state, c, 1 + randInt(state, 3));
+      // crazy camels: grey die twice, 1 -> 16, 2 -> 15, 3 -> 14
+      const crazyOrder = randInt(state, 2) ? [WHITE, BLACK] : [BLACK, WHITE];
+      for (const c of crazyOrder) placeOnTop(state, c, TRACK + 1 - (1 + randInt(state, 3)));
+    }
+    return state;
+  }
+
+  function placeOnTop(state, camel, space) {
+    let top = 0;
+    for (let c = 0; c < 7; c++) if (c !== camel && state.pos[c] === space) top++;
+    state.pos[camel] = space;
+    state.h[camel] = top;
+  }
+
+  function shuffle(state, arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randInt(state, i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function cloneState(s) {
+    return {
+      track: s.track,
+      players: s.players.map((p) => ({
+        name: p.name, kind: p.kind, level: p.level, money: p.money,
+        legTickets: p.legTickets.map((t) => ({ color: t.color, value: t.value })),
+        pyramidTickets: p.pyramidTickets,
+        finishCards: p.finishCards.slice(),
+        tile: p.tile ? { space: p.tile.space, side: p.tile.side } : null,
+      })),
+      pos: s.pos.slice(),
+      h: s.h.slice(),
+      tiles: s.tiles.slice(),
+      tileOwner: s.tileOwner.slice(),
+      ticketStacks: s.ticketStacks.map((t) => t.slice()),
+      pyramidTicketsLeft: s.pyramidTicketsLeft,
+      revealed: s.revealed.map((r) => Object.assign({}, r)),
+      winnerPile: s.winnerPile.map((c) => Object.assign({}, c)),
+      loserPile: s.loserPile.map((c) => Object.assign({}, c)),
+      current: s.current,
+      startPlayer: s.startPlayer,
+      leg: s.leg,
+      turn: s.turn,
+      gameOver: s.gameOver,
+      result: s.result,
+      rng: s.rng,
+      seed: s.seed,
+      deferFinal: s.deferFinal || false,
+    };
+  }
+
+  /** Dice still inside the pyramid. */
+  function diceInPyramid(state) {
+    const out = [];
+    for (let d = 0; d < NUM_DICE; d++) {
+      if (!state.revealed.some((r) => r.die === d)) out.push(d);
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- legal actions
+  /**
+   * Actions:
+   *  {type:'ticket', color}
+   *  {type:'pyramid', outcome?:{die, value, shown?}}   (outcome forced: used by the engine)
+   *  {type:'tile', space, side}                         side +1 cheer / -1 boo
+   *  {type:'overall', pile:'winner'|'loser', color}
+   */
+  function legalTileSpaces(state, player) {
+    const out = [];
+    const own = state.players[player].tile;
+    for (let s = 2; s <= TRACK; s++) {
+      if (own && own.space === s) continue;
+      if (state.tiles[s] !== 0) continue;
+      let occupied = false;
+      for (let c = 0; c < 7; c++) if (state.pos[c] === s) { occupied = true; break; }
+      if (occupied) continue;
+      let adjacent = false;
+      for (const t of [s - 1, s + 1]) {
+        if (t >= 1 && t <= TRACK && state.tiles[t] !== 0 && state.tileOwner[t] !== player) adjacent = true;
+      }
+      if (adjacent) continue;
+      out.push(s);
+    }
+    return out;
+  }
+
+  function legalActions(state) {
+    if (state.gameOver) return [];
+    const p = state.current;
+    const acts = [];
+    for (let c = 0; c < NUM_RACERS; c++) {
+      if (state.ticketStacks[c].length) acts.push({ type: 'ticket', color: c });
+    }
+    if (state.pyramidTicketsLeft > 0) acts.push({ type: 'pyramid' });
+    for (const s of legalTileSpaces(state, p)) {
+      acts.push({ type: 'tile', space: s, side: 1 });
+      acts.push({ type: 'tile', space: s, side: -1 });
+    }
+    const pl = state.players[p];
+    for (let c = 0; c < NUM_RACERS; c++) {
+      if (pl.finishCards[c]) {
+        acts.push({ type: 'overall', pile: 'winner', color: c });
+        acts.push({ type: 'overall', pile: 'loser', color: c });
+      }
+    }
+    return acts;
+  }
+
+  function isLegal(state, a) {
+    return legalActions(state).some((b) => sameAction(a, b));
+  }
+
+  function sameAction(a, b) {
+    if (a.type !== b.type) return false;
+    switch (a.type) {
+      case 'ticket': return a.color === b.color;
+      case 'pyramid': return true;
+      case 'tile': return a.space === b.space && a.side === b.side;
+      case 'overall': return a.pile === b.pile && a.color === b.color;
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- applying actions
+  /**
+   * Apply an action in place. Returns a list of events (for log / animation).
+   */
+  function applyAction(state, action) {
+    if (state.gameOver) throw new Error('game is over');
+    const pi = state.current;
+    const pl = state.players[pi];
+    const events = [];
+    switch (action.type) {
+      case 'ticket': {
+        const stack = state.ticketStacks[action.color];
+        if (!stack.length) throw new Error('no ticket left');
+        const value = stack.shift();
+        pl.legTickets.push({ color: action.color, value });
+        events.push({ type: 'ticket', player: pi, color: action.color, value });
+        break;
+      }
+      case 'tile': {
+        if (!legalTileSpaces(state, pi).includes(action.space)) throw new Error('illegal tile space');
+        if (pl.tile) {
+          state.tiles[pl.tile.space] = 0;
+          state.tileOwner[pl.tile.space] = -1;
+        }
+        pl.tile = { space: action.space, side: action.side };
+        state.tiles[action.space] = action.side;
+        state.tileOwner[action.space] = pi;
+        events.push({ type: 'tile', player: pi, space: action.space, side: action.side });
+        break;
+      }
+      case 'overall': {
+        if (!pl.finishCards[action.color]) throw new Error('finish card already used');
+        pl.finishCards[action.color] = false;
+        const pile = action.pile === 'winner' ? state.winnerPile : state.loserPile;
+        pile.push({ player: pi, color: action.color });
+        events.push({ type: 'overall', player: pi, pile: action.pile, color: action.color });
+        break;
+      }
+      case 'pyramid': {
+        if (state.pyramidTicketsLeft <= 0) throw new Error('no pyramid ticket left');
+        state.pyramidTicketsLeft--;
+        pl.pyramidTickets++;
+        let die, value, shown;
+        if (action.outcome) {
+          ({ die, value, shown } = action.outcome);
+        } else {
+          const inside = diceInPyramid(state);
+          die = inside[randInt(state, inside.length)];
+          value = 1 + randInt(state, 3);
+          shown = die === GREY_DIE ? (randInt(state, 2) ? BLACK : WHITE) : die;
+        }
+        const camel = die === GREY_DIE ? crazyToMove(state.pos, state.h, shown) : die;
+        const from = state.pos[camel];
+        const res = moveUnit(state.pos, state.h, state.tiles, camel, value);
+        const crossed = (res & 1) === 1;
+        const hit = res >> 1;
+        state.revealed.push({ die, value, shown: die === GREY_DIE ? shown : die, moved: camel });
+        events.push({ type: 'roll', player: pi, die, value, shown, camel, from, to: state.pos[camel] });
+        if (hit) {
+          const owner = state.tileOwner[hit];
+          state.players[owner].money += 1;
+          events.push({ type: 'tileCoin', player: owner, space: hit, side: state.tiles[hit] });
+        }
+        if (crossed) {
+          events.push({ type: 'cross', camel });
+          events.push(legScoring(state));
+          events.push(finalScoring(state));
+          state.turn++;
+          return events;
+        }
+        if (state.revealed.length >= DICE_PER_LEG) {
+          events.push(legScoring(state));
+          resetLeg(state, (pi + 1) % state.players.length);
+          state.turn++;
+          state.current = state.startPlayer;
+          return events;
+        }
+        break;
+      }
+      default:
+        throw new Error('unknown action ' + action.type);
+    }
+    state.turn++;
+    state.current = (pi + 1) % state.players.length;
+    return events;
+  }
+
+  function legScoring(state) {
+    const rank = ranking(state.pos, state.h);
+    const first = rank[0];
+    const second = rank[1];
+    const scores = state.players.map((p) => {
+      const items = [];
+      for (const t of p.legTickets) {
+        const amount = t.color === first ? t.value : t.color === second ? 1 : -1;
+        items.push({ kind: 'ticket', color: t.color, value: t.value, amount });
+      }
+      for (let i = 0; i < p.pyramidTickets; i++) items.push({ kind: 'pyramid', amount: 1 });
+      const delta = items.reduce((a, b) => a + b.amount, 0);
+      const before = p.money;
+      p.money = Math.max(0, p.money + delta);
+      return { items, delta, before, after: p.money };
+    });
+    return { type: 'legEnd', leg: state.leg, first, second, scores };
+  }
+
+  function resetLeg(state, startPlayer) {
+    for (const p of state.players) {
+      p.legTickets = [];
+      p.pyramidTickets = 0;
+      p.tile = null;
+    }
+    state.tiles.fill(0);
+    state.tileOwner.fill(-1);
+    state.ticketStacks = [0, 1, 2, 3, 4].map(() => TICKET_VALUES.slice());
+    state.pyramidTicketsLeft = DICE_PER_LEG;
+    state.revealed = [];
+    state.leg++;
+    state.startPlayer = startPlayer;
+  }
+
+  function finalScoring(state) {
+    const rank = ranking(state.pos, state.h);
+    const winner = rank[0];
+    const loser = rank[NUM_RACERS - 1];
+    const detail = { winner: [], loser: [] };
+    // deferFinal: used by the engine on its own (partially hidden) view of the game,
+    // where finish cards are valued separately.
+    const piles = state.deferFinal ? [] : [['winner', state.winnerPile, winner], ['loser', state.loserPile, loser]];
+    for (const [pileName, pile, target] of piles) {
+      let correct = 0;
+      for (const card of pile) {
+        let amount;
+        if (card.color === target) {
+          amount = LADDER[Math.min(correct, LADDER.length - 1)];
+          correct++;
+        } else {
+          amount = -1;
+        }
+        const p = state.players[card.player];
+        p.money = Math.max(0, p.money + amount);
+        detail[pileName].push({ player: card.player, color: card.color, amount });
+      }
+    }
+    const best = Math.max(...state.players.map((p) => p.money));
+    state.gameOver = true;
+    state.result = {
+      winnerCamel: winner,
+      loserCamel: loser,
+      ranking: rank,
+      money: state.players.map((p) => p.money),
+      winners: state.players.map((p, i) => i).filter((i) => state.players[i].money === best),
+    };
+    return { type: 'gameEnd', winner, loser, detail, result: state.result };
+  }
+
+  // ---------------------------------------------------------------- text
+  function colorName(c) { return COLOR_NAMES[c]; }
+
+  function describeAction(a) {
+    switch (a.type) {
+      case 'ticket': return `Bet ${COLOR_NAMES[a.color]} (leg)`;
+      case 'pyramid': return 'Roll the pyramid';
+      case 'tile': return `${a.side > 0 ? 'Cheer' : 'Boo'} tile on ${a.space}`;
+      case 'overall': return `${a.pile === 'winner' ? 'Overall WIN' : 'Overall LOSE'}: ${COLOR_NAMES[a.color]}`;
+    }
+    return '?';
+  }
+
+  const Rules = {
+    TRACK, NUM_RACERS, WHITE, BLACK, GREY_DIE, NUM_DICE, DICE_PER_LEG, TICKET_VALUES, LADDER,
+    START_MONEY, COLOR_NAMES,
+    nextRandom, randInt, moveUnit, carriesRacer, crazyToMove, ranking, stackAt,
+    newGame, cloneState, diceInPyramid, legalTileSpaces, legalActions, isLegal, sameAction,
+    applyAction, colorName, describeAction,
+  };
+
+  if (typeof module === 'object' && module.exports) module.exports = Rules;
+  else (root.DD = root.DD || {}).Rules = Rules;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/*
+ * DUNE DERBY - decision engine.
+ *
+ *  - legInfo():   exact enumeration of every way the current leg can still play out
+ *                 (which dice come out, in which order, with which value). Gives the
+ *                 probability of each camel being 1st / 2nd at the end of the leg, the
+ *                 probability that the race ends during this leg, and the expected number
+ *                 of camel units landing on each spectator tile.
+ *  - gameMC():    Monte Carlo over the rest of the race for overall winner / loser odds.
+ *  - decide():    scores every action by expected money ("equity") and looks ahead a few
+ *                 plies (max^n search with chance nodes for the pyramid), where every
+ *                 player maximises its equity minus the average equity of the others.
+ *
+ * Bots never peek at hidden information: other players' finish cards are masked out
+ * before the search starts.
+ */
+(function (root) {
+  'use strict';
+  const R = (typeof module === 'object' && module.exports) ? require('./rules.js') : root.DD.Rules;
+  const { TRACK, NUM_RACERS, WHITE, BLACK, GREY_DIE, NUM_DICE, DICE_PER_LEG, LADDER } = R;
+  const moveUnit = R.moveUnit;
+  const crazyToMove = R.crazyToMove;
+
+  // ------------------------------------------------------------ exact leg enumeration
+  const MAXD = 8;
+  const PB = []; const HB = [];
+  for (let i = 0; i < MAXD; i++) { PB.push(new Int8Array(7)); HB.push(new Int8Array(7)); }
+  const TILES = new Int8Array(TRACK + 2);
+
+  function legKey(s) {
+    let mask = 0;
+    for (const r of s.revealed) mask |= 1 << r.die;
+    return s.pos.join(',') + '|' + s.h.join(',') + '|' + s.tiles.join('') + '|' + mask;
+  }
+
+  const legCache = new Map();
+  const LEG_CACHE_MAX = 20000;
+  let leavesCounter = 0;
+
+  function legInfo(s) {
+    const key = legKey(s);
+    let info = legCache.get(key);
+    if (info) return info;
+    info = computeLegInfo(s);
+    if (legCache.size >= LEG_CACHE_MAX) legCache.delete(legCache.keys().next().value);
+    legCache.set(key, info);
+    return info;
+  }
+
+  function computeLegInfo(s) {
+    const first = new Float64Array(NUM_RACERS);
+    const second = new Float64Array(NUM_RACERS);
+    const winEnd = new Float64Array(NUM_RACERS);
+    const loseEnd = new Float64Array(NUM_RACERS);
+    const hits = new Float64Array(TRACK + 2);   // expected landings on each existing tile
+    const land = new Float64Array(TRACK + 2);   // expected unit landings per space (before tile effects)
+    let endProb = 0;
+    let leaves = 0;
+
+    for (let c = 0; c < 7; c++) { PB[0][c] = s.pos[c]; HB[0][c] = s.h[c]; }
+    TILES.fill(0);
+    for (let i = 1; i <= TRACK; i++) TILES[i] = s.tiles[i];
+    let mask = 0;
+    for (let d = 0; d < NUM_DICE; d++) mask |= 1 << d;
+    for (const r of s.revealed) mask &= ~(1 << r.die);
+    const drawsLeft = DICE_PER_LEG - s.revealed.length;
+
+    function record(P, H, p, ended) {
+      leaves++;
+      // find 1st, 2nd and last racing camel
+      let a = -1, b = -1, z = -1;
+      for (let c = 0; c < NUM_RACERS; c++) {
+        if (a < 0 || P[c] > P[a] || (P[c] === P[a] && H[c] > H[a])) { b = a; a = c; }
+        else if (b < 0 || P[c] > P[b] || (P[c] === P[b] && H[c] > H[b])) { b = c; }
+        if (z < 0 || P[c] < P[z] || (P[c] === P[z] && H[c] < H[z])) z = c;
+      }
+      first[a] += p; second[b] += p;
+      if (ended) { endProb += p; winEnd[a] += p; loseEnd[z] += p; }
+    }
+
+    function step(d, camel, value, p, m, left) {
+      const P = PB[d + 1], H = HB[d + 1];
+      P.set(PB[d]); H.set(HB[d]);
+      const dest = P[camel] + (camel >= NUM_RACERS ? -value : value);
+      if (dest >= 1 && dest <= TRACK) land[dest] += p;
+      const res = moveUnit(P, H, TILES, camel, value);
+      if (res > 1) hits[res >> 1] += p;
+      if (res & 1) record(P, H, p, true);
+      else if (left === 0) record(P, H, p, false);
+      else rec(d + 1, m, left, p);
+    }
+
+    function rec(d, m, left, p) {
+      let n = 0;
+      for (let x = m; x; x &= x - 1) n++;
+      const pd = p / n;
+      for (let die = 0; die < NUM_DICE; die++) {
+        if (!(m & (1 << die))) continue;
+        const m2 = m & ~(1 << die);
+        if (die !== GREY_DIE) {
+          for (let v = 1; v <= 3; v++) step(d, die, v, pd / 3, m2, left - 1);
+        } else {
+          const cw = crazyToMove(PB[d], HB[d], WHITE);
+          const cb = crazyToMove(PB[d], HB[d], BLACK);
+          if (cw === cb) {
+            for (let v = 1; v <= 3; v++) step(d, cw, v, pd / 3, m2, left - 1);
+          } else {
+            for (let v = 1; v <= 3; v++) {
+              step(d, cw, v, pd / 6, m2, left - 1);
+              step(d, cb, v, pd / 6, m2, left - 1);
+            }
+          }
+        }
+      }
+    }
+
+    if (drawsLeft <= 0) record(PB[0], HB[0], 1, false);
+    else rec(0, mask, drawsLeft, 1);
+    leavesCounter += leaves;
+    return { first, second, winEnd, loseEnd, endProb, hits, land, leaves };
+  }
+
+  // ------------------------------------------------------------ Monte Carlo race
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * Overall winner / loser probabilities by simulating dice until a camel crosses the line.
+   * Spectator tiles of the current leg are honoured; future legs assume no tiles.
+   */
+  function gameMC(s, sims, seed) {
+    const rand = makeRng(seed);
+    const win = new Float64Array(NUM_RACERS);
+    const lose = new Float64Array(NUM_RACERS);
+    const P = new Int8Array(7), H = new Int8Array(7);
+    const tiles = new Int8Array(TRACK + 2);
+    const noTiles = new Int8Array(TRACK + 2);
+    let startMask = 0;
+    for (let d = 0; d < NUM_DICE; d++) startMask |= 1 << d;
+    for (const r of s.revealed) startMask &= ~(1 << r.die);
+    const startLeft = DICE_PER_LEG - s.revealed.length;
+    const dice = new Int8Array(NUM_DICE);
+    let legsTotal = 0;
+    for (let i = 1; i <= TRACK; i++) tiles[i] = s.tiles[i];
+    for (let k = 0; k < sims; k++) {
+      for (let c = 0; c < 7; c++) { P[c] = s.pos[c]; H[c] = s.h[c]; }
+      let m = startMask, left = startLeft, t = tiles, legs = 0;
+      for (let guard = 0; guard < 500; guard++) {
+        if (left === 0) { m = (1 << NUM_DICE) - 1; left = DICE_PER_LEG; t = noTiles; legs++; }
+        let n = 0;
+        for (let d = 0; d < NUM_DICE; d++) if (m & (1 << d)) dice[n++] = d;
+        const die = dice[(rand() * n) | 0];
+        const v = 1 + ((rand() * 3) | 0);
+        const camel = die === GREY_DIE ? crazyToMove(P, H, rand() < 0.5 ? WHITE : BLACK) : die;
+        m &= ~(1 << die); left--;
+        if (moveUnit(P, H, t, camel, v) & 1) {
+          const rk = R.ranking(P, H);
+          win[rk[0]]++; lose[rk[NUM_RACERS - 1]]++;
+          break;
+        }
+      }
+      legsTotal += legs;
+    }
+    for (let c = 0; c < NUM_RACERS; c++) { win[c] /= sims; lose[c] /= sims; }
+    return { win, lose, expLegs: legsTotal / sims, sims };
+  }
+
+  // ------------------------------------------------------------ equity
+  function binom(n, k) {
+    let r = 1;
+    for (let i = 1; i <= k; i++) r = r * (n - k + i) / i;
+    return r;
+  }
+  function ladderAt(i) { return LADDER[Math.min(i, LADDER.length - 1)]; }
+
+  /**
+   * Expected value of a finish card of `color` placed at index `k` of `pile`.
+   *   pc: probability the card is correct
+   *   q:  probability that an earlier card whose colour we cannot see is also `color`
+   */
+  function finishCardEV(pile, k, color, pc, q, ctx) {
+    let known = 0, unknown = 0;
+    for (let i = 0; i < k; i++) {
+      const c = pile[i];
+      if (c.color < 0) unknown++;
+      else if (c.color === color) known++;
+    }
+    let eWin = 0;
+    for (let j = 0; j <= unknown; j++) {
+      eWin += binom(unknown, j) * Math.pow(q, j) * Math.pow(1 - q, unknown - j) * ladderAt(known + j);
+    }
+    return pc * eWin - (1 - pc);
+  }
+
+  function ticketEV(info, color, value) {
+    const p1 = info.first[color], p2 = info.second[color];
+    return value * p1 + p2 - (1 - p1 - p2);
+  }
+
+  /** Probability that `color` wins/loses the whole race, as seen in state s. */
+  function overallProb(ctx, s, pile, color) {
+    if (s.gameOver) {
+      return pile === 'winner' ? (s.result.winnerCamel === color ? 1 : 0) : (s.result.loserCamel === color ? 1 : 0);
+    }
+    return pile === 'winner' ? ctx.mc.win[color] : ctx.mc.lose[color];
+  }
+
+  /**
+   * Value of still holding the finish card of `color`: it can be played later, with
+   * better information. Roughly the payout of a late correct card (~2.5) times the chance
+   * that colour ends up winner or loser, fading out as the race approaches its end.
+   */
+  function cardOptionValue(ctx, s, color) {
+    if (s.gameOver) return 0;
+    const fade = Math.max(0, Math.min(1, ctx.mc.expLegs / ctx.optionFadeLegs));
+    return ctx.optionPayout * (ctx.mc.win[color] + ctx.mc.lose[color]) * fade;
+  }
+
+  /**
+   * Leaf "quiescence": players will grab every leg ticket worth more than the +1 of the
+   * pyramid in turn order, so the value of being early in the turn order is counted the
+   * same way whatever the search depth (no horizon effect around the end of a leg).
+   */
+  function rushTickets(s, info, vec) {
+    const n = s.players.length;
+    const ptr = [0, 0, 0, 0, 0];
+    let p = s.current;
+    for (let k = 0; k < 20; k++) {
+      let best = 1, bc = -1;
+      for (let c = 0; c < NUM_RACERS; c++) {
+        const st = s.ticketStacks[c];
+        if (ptr[c] < st.length) {
+          const v = ticketEV(info, c, st[ptr[c]]);
+          if (v > best) { best = v; bc = c; }
+        }
+      }
+      if (bc < 0) break;
+      vec[p] += best;
+      ptr[bc]++;
+      p = (p + 1) % n;
+    }
+  }
+
+  /** Expected final money for every player, as far as the observer can tell. */
+  function equities(ctx, s, infoHint, noRush) {
+    const info = s.gameOver ? null : (infoHint || legInfo(s));
+    const out = new Float64Array(s.players.length);
+    for (let i = 0; i < s.players.length; i++) {
+      const p = s.players[i];
+      let e = p.money + p.pyramidTickets;
+      if (s.gameOver) {
+        // leg scoring has already been applied by the rules
+        e = p.money;
+      } else {
+        for (const t of p.legTickets) e += ticketEV(info, t.color, t.value);
+        if (p.tile) e += info.hits[p.tile.space];
+      }
+      for (const [name, pile] of [['winner', s.winnerPile], ['loser', s.loserPile]]) {
+        for (let k = 0; k < pile.length; k++) {
+          const card = pile[k];
+          if (card.player !== i || card.color < 0) continue;
+          const pc = overallProb(ctx, s, name, card.color);
+          const q = name === 'winner' ? ctx.mc.win[card.color] : ctx.mc.lose[card.color];
+          e += finishCardEV(pile, k, card.color, pc, q, ctx);
+        }
+      }
+      // every player values the finish cards still in hand (for opponents the view only
+      // knows whether they hold any, so this is a constant that cancels out except when
+      // they spend a card in the search)
+      for (let c = 0; c < NUM_RACERS; c++) if (p.finishCards[c]) e += cardOptionValue(ctx, s, c);
+      out[i] = e;
+    }
+    if (!s.gameOver && !noRush) rushTickets(s, info, out);
+    return out;
+  }
+
+  /** Player i's equity minus the average equity of the other players. */
+  function utility(vec, i, ctx) {
+    if (vec.length < 2 || (ctx && ctx.selfish)) return vec[i];
+    let sum = 0;
+    for (let j = 0; j < vec.length; j++) if (j !== i) sum += vec[j];
+    return vec[i] - sum / (vec.length - 1);
+  }
+
+  // ------------------------------------------------------------ search
+  /** All possible results of rolling the pyramid, with probabilities. */
+  function pyramidOutcomes(s) {
+    const inside = R.diceInPyramid(s);
+    const n = inside.length;
+    const out = [];
+    for (const die of inside) {
+      if (die !== GREY_DIE) {
+        for (let v = 1; v <= 3; v++) out.push({ outcome: { die, value: v, shown: die }, p: 1 / (3 * n) });
+      } else {
+        const cw = crazyToMove(s.pos, s.h, WHITE);
+        const cb = crazyToMove(s.pos, s.h, BLACK);
+        for (let v = 1; v <= 3; v++) {
+          if (cw === cb) out.push({ outcome: { die, value: v, shown: WHITE }, p: 1 / (3 * n) });
+          else {
+            out.push({ outcome: { die, value: v, shown: WHITE }, p: 1 / (6 * n) });
+            out.push({ outcome: { die, value: v, shown: BLACK }, p: 1 / (6 * n) });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Quick, one-ply estimate of an action's value for the mover (used to prune inner nodes). */
+  function quickValue(ctx, s, info, a) {
+    const me = s.current;
+    switch (a.type) {
+      case 'ticket': return ticketEV(info, a.color, s.ticketStacks[a.color][0]);
+      case 'pyramid': return 1;
+      case 'tile': return info.land[a.space];
+      case 'overall': {
+        const pile = a.pile === 'winner' ? s.winnerPile : s.loserPile;
+        const pc = overallProb(ctx, s, a.pile, a.color);
+        return finishCardEV(pile, pile.length, a.color, pc, pc, ctx);
+      }
+    }
+    return 0;
+  }
+
+  /** Candidate actions. At the root everything sensible is considered, deeper we prune. */
+  function candidates(ctx, s, info, isRoot) {
+    const all = R.legalActions(s);
+    const tickets = all.filter((a) => a.type === 'ticket');
+    const pyr = all.filter((a) => a.type === 'pyramid');
+    let tiles = all.filter((a) => a.type === 'tile' && info.land[a.space] > 1e-9);
+    const overall = all.filter((a) => a.type === 'overall');
+    // tile spots ranked by how often a camel unit lands there
+    const spots = [...new Set(tiles.map((a) => a.space))].sort((x, y) => info.land[y] - info.land[x]);
+    const keep = new Set(spots.slice(0, isRoot ? ctx.rootTileSpots : 2));
+    tiles = tiles.filter((a) => keep.has(a.space) && (isRoot || a.side > 0));
+    if (!isRoot) {
+      // a tile move must be worth something, otherwise bots could stall forever by
+      // shuffling their tiles instead of rolling
+      const own = s.players[s.current].tile;
+      const ownHits = own ? info.hits[own.space] : 0;
+      tiles = tiles.filter((a) => info.land[a.space] - ownHits >= ctx.minTileGain);
+    }
+    let ov = overall;
+    if (!isRoot) {
+      const scored = overall.map((a) => ({ a, v: quickValue(ctx, s, info, a) }));
+      ov = [];
+      for (const pile of ['winner', 'loser']) {
+        const best = scored.filter((x) => x.a.pile === pile).sort((x, y) => y.v - x.v)[0];
+        if (best && best.v > 0) ov.push(best.a);
+      }
+    }
+    return tickets.concat(pyr, tiles, ov);
+  }
+
+  /**
+   * Expected equity vector after `a` is played in s and `depth` more plies are searched.
+   * approxTile: evaluate a tile placement without re-enumerating the leg (inner nodes).
+   */
+  function valueOf(ctx, s, a, depth, parentInfo, approxTile, trace) {
+    if (a.type === 'pyramid') {
+      const vec = new Float64Array(s.players.length);
+      for (const { outcome, p } of pyramidOutcomes(s)) {
+        const child = R.cloneState(s);
+        R.applyAction(child, { type: 'pyramid', outcome });
+        const v = evalNode(ctx, child, depth, null, null);
+        for (let i = 0; i < vec.length; i++) vec[i] += p * v[i];
+      }
+      return vec;
+    }
+    const child = R.cloneState(s);
+    R.applyAction(child, a);
+    let hint = null;
+    if (a.type === 'tile' && approxTile) {
+      hint = Object.assign({}, parentInfo, { hits: Float64Array.from(parentInfo.land) });
+      if (s.players[s.current].tile) hint.hits[s.players[s.current].tile.space] = 0;
+    } else if (a.type !== 'tile') {
+      hint = parentInfo; // tickets / finish cards do not change the dice odds
+    }
+    return evalNode(ctx, child, depth, hint, trace);
+  }
+
+  function evalNode(ctx, s, depth, hint, trace) {
+    ctx.nodes++;
+    if (depth <= 0 || s.gameOver) return equities(ctx, s, hint, ctx.noRush);
+    const info = hint || legInfo(s);
+    const mover = s.current;
+    let best = null, bestU = -Infinity, bestA = null;
+    for (const a of candidates(ctx, s, info, false)) {
+      const v = valueOf(ctx, s, a, depth - 1, info, true, null);
+      const u = utility(v, mover, ctx);
+      if (u > bestU + 1e-12) { bestU = u; best = v; bestA = a; }
+    }
+    if (trace) { trace.reply = bestA; trace.replyPlayer = mover; }
+    return best || equities(ctx, s, info);
+  }
+
+  /**
+   * Copy of the state as player `me` sees it: the colours of other players' finish cards
+   * are hidden (on the piles and in their hands: we only know how many they still hold).
+   */
+  function viewFor(s, me) {
+    const v = R.cloneState(s);
+    for (const pile of [v.winnerPile, v.loserPile]) {
+      for (const c of pile) if (c.player !== me) c.color = -1;
+    }
+    v.players.forEach((p, i) => {
+      if (i !== me) {
+        const any = p.finishCards.some(Boolean);
+        p.finishCards = p.finishCards.map(() => any);
+      }
+    });
+    v.deferFinal = true;
+    return v;
+  }
+
+  const DEFAULTS = { mcSims: 20000, rootTileSpots: 8, optionPayout: 2.5, optionFadeLegs: 3, minTileGain: 0.05 };
+
+  /**
+   * Choose an action for the current player.
+   * Returns { action, ranked:[{action, ev, score, reply}], leg, race, stats }.
+   *   ev:    expected money gained by the action itself (one ply)
+   *   score: gain in (own equity - average opponent equity) after the lookahead
+   */
+  function decide(state, options) {
+    const opts = Object.assign({}, DEFAULTS, options || {});
+    const me = state.current;
+    const depth = opts.depth || state.players[me].level || 2;
+    const t0 = Date.now();
+    leavesCounter = 0;
+    const view = viewFor(state, me);
+    const ctx = Object.assign({ nodes: 0, observer: me }, opts);
+    ctx.mc = gameMC(view, opts.mcSims, (state.rng ^ 0x5bd1e995) >>> 0);
+    const info = legInfo(view);
+    const base = equities(ctx, view, info);
+    const baseU = utility(base, me, ctx);
+    const base0 = equities(ctx, view, info, true);
+    const ranked = [];
+    for (const a of candidates(ctx, view, info, true)) {
+      // immediate expected gain of the action alone (no lookahead, no ticket rush)
+      ctx.noRush = true;
+      const v0 = valueOf(ctx, view, a, 0, info, false, null);
+      ctx.noRush = false;
+      // anti-stall: never place / move a spectator tile that is (almost) worthless
+      if (a.type === 'tile' && v0[me] - base0[me] < ctx.minTileGain) continue;
+      const v1 = valueOf(ctx, view, a, 0, info, false, null);
+      const trace = {};
+      const vd = depth > 1 ? valueOf(ctx, view, a, depth - 1, info, false, trace) : v1;
+      ranked.push({
+        action: a,
+        ev: v0[me] - base0[me],
+        detail: actionDetail(ctx, view, a, info),
+        score: utility(vd, me, ctx) - baseU,
+        reply: trace.reply || null,
+        replyPlayer: trace.replyPlayer,
+      });
+    }
+    ranked.sort((x, y) => (y.score - x.score) || (y.ev - x.ev));
+    return {
+      player: me,
+      depth,
+      action: ranked[0].action,
+      ranked,
+      leg: info,
+      race: ctx.mc,
+      stats: { ms: Date.now() - t0, nodes: ctx.nodes, leaves: leavesCounter },
+    };
+  }
+
+  /** Numbers behind an action, for the explanation shown in the UI. */
+  function actionDetail(ctx, s, a, info) {
+    const d = {};
+    if (a.type === 'ticket') {
+      d.value = s.ticketStacks[a.color][0];
+      d.p1 = info.first[a.color];
+      d.p2 = info.second[a.color];
+    } else if (a.type === 'tile') {
+      const child = R.cloneState(s);
+      R.applyAction(child, a);
+      d.coins = legInfo(child).hits[a.space];
+    } else if (a.type === 'overall') {
+      const pile = a.pile === 'winner' ? s.winnerPile : s.loserPile;
+      d.p = a.pile === 'winner' ? ctx.mc.win[a.color] : ctx.mc.lose[a.color];
+      d.ahead = pile.length;
+      d.cardEV = finishCardEV(pile, pile.length, a.color, d.p, d.p, ctx);
+      d.option = cardOptionValue(ctx, s, a.color);
+    } else if (a.type === 'pyramid') {
+      d.endsLeg = s.revealed.length === DICE_PER_LEG - 1;
+    }
+    return d;
+  }
+
+  /** Odds for display only (no decision). */
+  function analyse(state) {
+    const view = R.cloneState(state);
+    return { leg: legInfo(view), race: gameMC(view, DEFAULTS.mcSims, (state.rng ^ 0x1234567) >>> 0) };
+  }
+
+  const Engine = {
+    legInfo, computeLegInfo, gameMC, equities, utility, decide, analyse, pyramidOutcomes,
+    ticketEV, finishCardEV, viewFor, legCache,
+  };
+  if (typeof module === 'object' && module.exports) module.exports = Engine;
+  else (root.DD = root.DD || {}).Engine = Engine;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/*
+ * DUNE DERBY - pixel art.
+ * Every sprite is a tiny grid of characters (or a few drawing calls) rendered once to a
+ * canvas and cached as a data URL. Displayed with `image-rendering: pixelated`.
+ */
+(function (root) {
+  'use strict';
+
+  const OUTLINE = '#1a1020';
+  const CAMEL_COLORS = [
+    { b: '#3b5dc9', d: '#29366f', l: '#41a6f6', name: 'blue' },
+    { b: '#38b764', d: '#257179', l: '#a7f070', name: 'green' },
+    { b: '#e43b44', d: '#a22633', l: '#f77b6b', name: 'red' },
+    { b: '#fee761', d: '#d9a020', l: '#fffbd0', name: 'yellow' },
+    { b: '#9b5de5', d: '#5a2e8a', l: '#c9a0f0', name: 'purple' },
+    { b: '#f4f4f4', d: '#94b0c2', l: '#ffffff', name: 'white' },
+    { b: '#3a4466', d: '#262b44', l: '#5a6988', name: 'black' },
+  ];
+
+  const CAMEL = [
+    '............kkk.',
+    '...........kbbbk',
+    '...........kbkbk',
+    '...........kbbbk',
+    '...kllbk...kbbk.',
+    '..klbbbbk.kbbk..',
+    '.kbcocobbbbbbk..',
+    'kbbcocobbbbbbk..',
+    'kdbbbbbbbbbbdk..',
+    '.kddddddddddk...',
+    '..kdk..kdk.kdk..',
+    '..kdk..kdk.kdk..',
+    '..kk...kk..kk...',
+  ];
+
+  // 3x5 pixel font, one string per row
+  const FONT = {
+    "A": [".#.", "#.#", "###", "#.#", "#.#"], "B": ["##.", "#.#", "##.", "#.#", "##."], "C": [".##", "#..", "#..", "#..", ".##"],
+    "D": ["##.", "#.#", "#.#", "#.#", "##."], "E": ["###", "#..", "##.", "#..", "###"], "F": ["###", "#..", "##.", "#..", "#.."],
+    "G": [".##", "#..", "#.#", "#.#", ".##"], "H": ["#.#", "#.#", "###", "#.#", "#.#"], "I": ["###", ".#.", ".#.", ".#.", "###"],
+    "J": ["..#", "..#", "..#", "#.#", ".#."], "K": ["#.#", "#.#", "##.", "#.#", "#.#"], "L": ["#..", "#..", "#..", "#..", "###"],
+    "M": ["#.#", "###", "###", "#.#", "#.#"], "N": ["##.", "#.#", "#.#", "#.#", "#.#"], "O": [".#.", "#.#", "#.#", "#.#", ".#."],
+    "P": ["##.", "#.#", "##.", "#..", "#.."], "Q": [".#.", "#.#", "#.#", "##.", ".##"], "R": ["##.", "#.#", "##.", "#.#", "#.#"],
+    "S": [".##", "#..", ".#.", "..#", "##."], "T": ["###", ".#.", ".#.", ".#.", ".#."], "U": ["#.#", "#.#", "#.#", "#.#", "###"],
+    "V": ["#.#", "#.#", "#.#", "#.#", ".#."], "W": ["#.#", "#.#", "###", "###", "#.#"], "X": ["#.#", "#.#", ".#.", "#.#", "#.#"],
+    "Y": ["#.#", "#.#", ".#.", ".#.", ".#."], "Z": ["###", "..#", ".#.", "#..", "###"], "0": ["###", "#.#", "#.#", "#.#", "###"],
+    "1": [".#.", "##.", ".#.", ".#.", "###"], "2": ["##.", "..#", ".#.", "#..", "###"], "3": ["##.", "..#", ".#.", "..#", "##."],
+    "4": ["#.#", "#.#", "###", "..#", "..#"], "5": ["###", "#..", "##.", "..#", "##."], "6": [".##", "#..", "###", "#.#", "###"],
+    "7": ["###", "..#", ".#.", ".#.", ".#."], "8": ["###", "#.#", "###", "#.#", "###"], "9": ["###", "#.#", "###", "..#", "##."],
+    "+": ["...", ".#.", "###", ".#.", "..."], "-": ["...", "...", "###", "...", "..."], " ": ["...", "...", "...", "...", "..."],
+    "!": [".#.", ".#.", ".#.", "...", ".#."], "?": ["##.", "..#", ".#.", "...", ".#."], ".": ["...", "...", "...", "...", ".#."],
+    ":": ["...", ".#.", "...", ".#.", "..."], "'": [".#.", ".#.", "...", "...", "..."], "%": ["#.#", "..#", ".#.", "#..", "#.#"],
+  };
+  function glyph(ch) { return FONT[ch] || FONT['?']; }
+
+  const cache = new Map();
+  function cached(key, fn) {
+    if (!cache.has(key)) cache.set(key, fn());
+    return cache.get(key);
+  }
+
+  function canvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    return [c, g];
+  }
+
+  function drawGrid(g, rows, palette, ox = 0, oy = 0, flip = false) {
+    const w = rows[0].length;
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        const col = palette[ch];
+        if (!col) continue;
+        g.fillStyle = col;
+        g.fillRect(ox + (flip ? w - 1 - x : x), oy + y, 1, 1);
+      }
+    });
+  }
+
+  /** Camel sprite (16x13). flip: face left. */
+  function camel(c, flip) {
+    return cached(`camel${c}${flip ? 'f' : ''}`, () => {
+      const pal = CAMEL_COLORS[c];
+      const [cv, g] = canvas(16, 13);
+      const crazy = c >= 5;
+      drawGrid(g, CAMEL, {
+        k: OUTLINE, b: pal.b, d: pal.d, l: pal.l,
+        c: crazy ? '#e43b44' : '#f4e4c1', o: crazy ? '#1a1020' : '#f77622',
+      }, 0, 0, flip);
+      return cv.toDataURL();
+    });
+  }
+
+  /** Text in the 3x5 font. Returns {url, w, h} in source pixels. */
+  function text(str, color = '#ffeecc', shadow = null) {
+    str = String(str).toUpperCase();
+    return cached(`t${str}${color}${shadow}`, () => {
+      const w = str.length * 4 - 1 + (shadow ? 1 : 0);
+      const h = 5 + (shadow ? 1 : 0);
+      const [cv, g] = canvas(Math.max(1, w), h);
+      const paint = (col, dx, dy) => {
+        g.fillStyle = col;
+        [...str].forEach((ch, i) => {
+          glyph(ch).forEach((row, y) => {
+            for (let x = 0; x < 3; x++) if (row[x] === '#') g.fillRect(i * 4 + x + dx, y + dy, 1, 1);
+          });
+        });
+      };
+      if (shadow) paint(shadow, 1, 1);
+      paint(color, 0, 0);
+      return { url: cv.toDataURL(), w, h };
+    });
+  }
+
+  /** Die face (11x11): racing dice in their colour, grey die with white/black pips. */
+  function die(dieIdx, value, shown) {
+    return cached(`die${dieIdx}_${value}_${shown}`, () => {
+      const [cv, g] = canvas(11, 11);
+      const body = dieIdx === 5 ? '#8b9bb4' : CAMEL_COLORS[dieIdx].b;
+      const dark = dieIdx === 5 ? '#566c86' : CAMEL_COLORS[dieIdx].d;
+      let pip = dieIdx === 5 ? (shown === 6 ? '#1a1020' : '#ffffff') : (dieIdx === 3 || dieIdx === 5 ? '#1a1020' : '#ffffff');
+      g.fillStyle = OUTLINE; g.fillRect(1, 0, 9, 11); g.fillRect(0, 1, 11, 9);
+      g.fillStyle = body; g.fillRect(1, 1, 9, 9);
+      g.fillStyle = dark; g.fillRect(1, 9, 9, 1); g.fillRect(9, 1, 1, 9);
+      g.fillStyle = pip;
+      const P = { 1: [[4, 4]], 2: [[2, 2], [6, 6]], 3: [[2, 2], [4, 4], [6, 6]] }[value] || [];
+      for (const [x, y] of P) g.fillRect(x, y, 2, 2);
+      return cv.toDataURL();
+    });
+  }
+
+  /** The dice pyramid (32x22). */
+  function pyramid() {
+    return cached('pyramid', () => {
+      const [cv, g] = canvas(32, 22);
+      for (let y = 0; y < 16; y++) {
+        const half = y + 1;
+        const x0 = 16 - half, x1 = 16 + half;
+        g.fillStyle = OUTLINE; g.fillRect(x0 - 1, y + 2, x1 - x0 + 2, 1);
+        g.fillStyle = '#ffcd75'; g.fillRect(x0, y + 2, 16 - x0, 1);
+        g.fillStyle = '#d9a066'; g.fillRect(16, y + 2, x1 - 16, 1);
+        if (y % 3 === 2) { g.fillStyle = '#b86f50'; g.fillRect(x0 + 1, y + 2, x1 - x0 - 2, 1); }
+      }
+      g.fillStyle = OUTLINE; g.fillRect(0, 18, 32, 1);
+      g.fillStyle = '#743f39'; g.fillRect(14, 13, 4, 5);
+      g.fillStyle = OUTLINE; g.fillRect(15, 0, 2, 2);
+      return cv.toDataURL();
+    });
+  }
+
+  /** Spectator tile (12x12): cheer (green, +1) or boo (red, -1), owner initial. */
+  function tile(side, ownerColor) {
+    return cached(`tile${side}${ownerColor}`, () => {
+      const [cv, g] = canvas(12, 12);
+      g.fillStyle = OUTLINE; g.fillRect(0, 0, 12, 12);
+      g.fillStyle = side > 0 ? '#38b764' : '#e43b44'; g.fillRect(1, 1, 10, 10);
+      g.fillStyle = ownerColor || '#ffeecc'; g.fillRect(1, 1, 10, 2);
+      const t = side > 0 ? '+1' : '-1';
+      [...t].forEach((ch, i) => glyph(ch).forEach((row, y) => {
+        for (let x = 0; x < 3; x++) if (row[x] === '#') { g.fillStyle = '#ffffff'; g.fillRect(2 + i * 4 + x, 5 + y, 1, 1); }
+      }));
+      return cv.toDataURL();
+    });
+  }
+
+  /** Coin (7x7). */
+  function coin() {
+    return cached('coin', () => {
+      const [cv, g] = canvas(7, 7);
+      drawGrid(g, ['.kkkkk.', 'kyyyyok', 'kyooyok', 'kyooyok', 'kyyyyok', 'koooook', '.kkkkk.'],
+        { k: OUTLINE, y: '#feae34', o: '#d9a020' });
+      return cv.toDataURL();
+    });
+  }
+
+  /** Pyramid ticket (7x7 hexagon-ish). */
+  function pyramidTicket(used) {
+    return cached(`pt${used}`, () => {
+      const [cv, g] = canvas(7, 7);
+      drawGrid(g, ['.kkkkk.', 'kyyyyyk', 'kyykyyk', 'kykkkyk', 'kyyyyyk', 'kyyyyyk', '.kkkkk.'],
+        { k: OUTLINE, y: used ? '#5d4a52' : '#f4e4c1' });
+      return cv.toDataURL();
+    });
+  }
+
+  /** Background dune strip for the board centre (repeatable 16x8). */
+  function sandTexture(base, speck) {
+    return cached(`sand${base}${speck}`, () => {
+      const [cv, g] = canvas(16, 16);
+      g.fillStyle = base; g.fillRect(0, 0, 16, 16);
+      g.fillStyle = speck;
+      for (const [x, y] of [[2, 3], [9, 1], [13, 6], [5, 10], [11, 13], [1, 14], [7, 7], [14, 11]]) g.fillRect(x, y, 1, 1);
+      return cv.toDataURL();
+    });
+  }
+
+  /** Checkered finish line (8x2 repeat). */
+  function checker() {
+    return cached('checker', () => {
+      const [cv, g] = canvas(4, 4);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, 4, 4);
+      g.fillStyle = OUTLINE; g.fillRect(0, 0, 2, 2); g.fillRect(2, 2, 2, 2);
+      return cv.toDataURL();
+    });
+  }
+
+  const Sprites = { CAMEL_COLORS, OUTLINE, camel, text, die, pyramid, tile, coin, pyramidTicket, sandTexture, checker };
+  (root.DD = root.DD || {}).Sprites = Sprites;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/*
+ * DUNE DERBY - user interface.
+ * Bots propose a move together with the full ranking of what they considered; you
+ * approve it (Enter), pick another row / any other action (override), or let them run
+ * on auto-play.
+ */
+(function () {
+  'use strict';
+  const { Rules: R, Engine: E, Sprites: S } = window.DD;
+
+  const NAMES = ['BLUE', 'GREEN', 'RED', 'YELLOW', 'PURPLE', 'WHITE', 'BLACK'];
+  const CC = S.CAMEL_COLORS;
+  const CELL = 112;
+  const PLAYER_COLORS = ['#73eff7', '#feae34', '#f77b6b', '#a7f070', '#c9a0f0'];
+  const LEVELS = { 1: 'L1 greedy', 2: 'L2 lookahead', 3: 'L3 deep' };
+  const SPEEDS = [['slow', 2500], ['normal', 1200], ['fast', 450], ['turbo', 0]];
+
+  const $ = (id) => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'style') e.style.cssText = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'html') e.innerHTML = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+    return e;
+  }
+  function pixText(str, scale, color, shadow) {
+    const t = S.text(str, color, shadow);
+    return h('img', { src: t.url, width: t.w * scale, height: t.h * scale, alt: str });
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pct = (x) => `${(100 * x).toFixed(0)}%`;
+  const sgn = (x) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(2)}`;
+  const cls = (x) => (x > 0.005 ? 'pos' : x < -0.005 ? 'neg' : '');
+  const chip = (c) => h('span', { class: 'chipc', style: `background:${CC[c].b}` });
+
+  // ------------------------------------------------------------------ engine runner
+  // Uses a Web Worker when the bundled page embeds the engine source (dist build),
+  // otherwise runs on the main thread.
+  const engine = (() => {
+    let worker = null;
+    if (window.DD_WORKER_SRC) {
+      try {
+        const code = window.DD_WORKER_SRC + `
+          self.onmessage = (e) => {
+            const { id, state, opts } = e.data;
+            try { postMessage({ id, d: self.DD.Engine.decide(state, opts) }); }
+            catch (err) { postMessage({ id, error: String((err && err.stack) || err) }); }
+          };`;
+        worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+      } catch (e) { worker = null; }
+    }
+    const pending = new Map();
+    let seq = 0;
+    if (worker) {
+      worker.onmessage = (e) => {
+        const p = pending.get(e.data.id);
+        pending.delete(e.data.id);
+        if (!p) return;
+        if (e.data.error) p.reject(new Error(e.data.error)); else p.resolve(e.data.d);
+      };
+      worker.onerror = (e) => console.error('engine worker', e);
+    }
+    return {
+      worker: !!worker,
+      decide(state, opts) {
+        if (worker) {
+          return new Promise((resolve, reject) => {
+            const id = ++seq;
+            pending.set(id, { resolve, reject });
+            worker.postMessage({ id, state, opts });
+          });
+        }
+        return new Promise((resolve, reject) => setTimeout(() => {
+          try { resolve(E.decide(state, opts)); } catch (err) { reject(err); }
+        }, 40));
+      },
+    };
+  })();
+
+  // ------------------------------------------------------------------ app state
+  const params = new URLSearchParams(location.search);
+  const app = {
+    game: null,
+    history: [],
+    log: [],
+    decision: null,
+    reqId: 0,
+    auto: params.get('auto') === '1',
+    delay: params.has('speed') ? Number(params.get('speed')) : 1200,
+    selected: null,
+    showAll: false,
+    showPad: false,
+    tilePick: null,
+    godView: true,
+    hints: true,
+    animating: false,
+    timer: null,
+    config: null,
+    lastGameEnd: null,
+  };
+
+  const DEFAULT_CONFIG = {
+    seats: [
+      { name: 'Player 1', kind: 'bot', level: 2 },
+      { name: 'Player 2', kind: 'bot', level: 1 },
+      { name: 'Player 3', kind: 'bot', level: 3 },
+    ],
+    seed: 0,
+  };
+
+  // ------------------------------------------------------------------ board geometry
+  function cellXY(space) {
+    if (space <= 5) return [space - 1, 0];
+    if (space <= 9) return [4, space - 5];
+    if (space <= 13) return [4 - (space - 9), 4];
+    return [0, 4 - (space - 13)];
+  }
+  // camels that crossed the finish line are drawn just past it (and highlighted)
+  const displaySpace = (pos) => (pos > 16 ? 1 : pos < 1 ? 16 : pos);
+  function facesLeft(space, camel) {
+    const backSide = space >= 10; // bottom row and left column run right-to-left / upwards
+    return camel >= 5 ? !backSide : backSide;
+  }
+
+  // ------------------------------------------------------------------ static board
+  const camelEls = [];
+  function buildBoard() {
+    const b = $('board');
+    b.innerHTML = '';
+    for (let s = 1; s <= 16; s++) {
+      const [x, y] = cellXY(s);
+      const light = s % 2 === 0;
+      const tex = S.sandTexture(light ? '#e8b878' : '#d9a066', light ? '#d9a066' : '#c98f5a');
+      const cell = h('div', {
+        class: 'cell', id: `cell${s}`,
+        style: `left:${x * CELL}px;top:${y * CELL}px;background:url(${tex});background-size:64px 64px`,
+        onclick: () => onCellClick(s),
+      }, h('span', { class: 'num' }, pixText(String(s), 3, '#5d3b2a')));
+      b.append(cell);
+    }
+    b.append(h('div', { id: 'finish', title: 'finish line (between space 16 and space 1)', style: `background-image:url(${S.checker()})` }));
+    b.append(h('div', { id: 'center', style: `background:url(${S.sandTexture('#c98f5a', '#b86f50')});background-size:64px 64px` }));
+    camelEls.length = 0;
+    for (let c = 0; c < 7; c++) {
+      const img = h('img', { class: 'camel', alt: NAMES[c] });
+      camelEls.push(img);
+      b.append(img);
+    }
+  }
+
+  function placeCamels(P, H) {
+    const counts = {};
+    for (let c = 0; c < 7; c++) {
+      const s = displaySpace(P[c]);
+      counts[s] = Math.max(counts[s] || 0, H[c] + 1);
+    }
+    for (let c = 0; c < 7; c++) {
+      const s = displaySpace(P[c]);
+      const [x, y] = cellXY(s);
+      const n = counts[s];
+      const off = n > 1 ? Math.min(17, (CELL - 58) / (n - 1)) : 0;
+      const el = camelEls[c];
+      const src = S.camel(c, facesLeft(s, c));
+      if (el.getAttribute('src') !== src) el.src = src;
+      el.style.left = `${x * CELL + (CELL - 48) / 2 + (c >= 5 ? 6 : 0)}px`;
+      el.style.top = `${y * CELL + CELL - 47 - H[c] * off}px`;
+      el.style.zIndex = 10 + H[c];
+      el.classList.toggle('crossed', P[c] > 16 || P[c] < 1);
+    }
+  }
+
+  function renderCells() {
+    const g = app.game;
+    const humanTurn = !g.gameOver && g.players[g.current].kind === 'human';
+    const legal = (humanTurn || app.showPad) && !g.gameOver ? new Set(R.legalTileSpaces(g, g.current)) : new Set();
+    for (let s = 1; s <= 16; s++) {
+      const cell = $(`cell${s}`);
+      cell.querySelector('.tileimg')?.remove();
+      if (g.tiles[s]) {
+        const owner = g.tileOwner[s];
+        cell.append(h('img', { class: 'tileimg', src: S.tile(g.tiles[s], PLAYER_COLORS[owner]), title: `${g.players[owner].name}'s ${g.tiles[s] > 0 ? 'cheering' : 'booing'} tile` }));
+      }
+      cell.classList.toggle('legal', legal.has(s) && app.tilePick == null);
+      cell.classList.toggle('picked', app.tilePick === s);
+    }
+  }
+
+  function renderCenter() {
+    const g = app.game;
+    const c = $('center');
+    c.innerHTML = '';
+    // ticket stacks
+    const stacks = h('div', { class: 'stacks' });
+    for (let col = 0; col < 5; col++) {
+      const st = g.ticketStacks[col];
+      const top = st[0];
+      const t = h('div', { class: `ticket${top ? '' : ' empty'}`, style: `background:${CC[col].b}`, title: `${NAMES[col]} tickets left: ${st.join(', ') || 'none'}` },
+        top ? pixText(String(top), 3, col === 3 ? '#1a1020' : '#ffffff') : null);
+      stacks.append(h('div', { class: 'tstack' }, t, h('span', { class: 'left' }, `×${st.length}`)));
+    }
+    c.append(stacks);
+    // pyramid + pyramid tickets
+    const pt = h('div', { class: 'ptickets', title: 'pyramid tickets left' });
+    for (let i = 0; i < 5; i++) pt.append(h('img', { src: S.pyramidTicket(i >= g.pyramidTicketsLeft) }));
+    c.append(h('div', { class: 'pyrzone' }, h('img', { class: 'pyr', id: 'pyr', src: S.pyramid(), alt: 'pyramid' }), pt));
+    // dice tents
+    const tents = h('div', { class: 'tents' });
+    for (let i = 0; i < 5; i++) {
+      const r = g.revealed[i];
+      tents.append(h('div', { class: 'tent' }, r ? h('img', { src: S.die(r.die, r.value, r.shown), title: `${r.die === 5 ? (r.shown === 6 ? 'grey die (black)' : 'grey die (white)') : NAMES[r.die]} ${r.value}` }) : null));
+    }
+    c.append(tents);
+    // overall piles
+    const pile = (label, cards) => {
+      const box = h('div', { class: 'cards' });
+      cards.forEach((card) => {
+        const show = app.godView || g.players[card.player].kind === 'human';
+        box.append(h('div', {
+          class: `fcard${show ? '' : ' back'}`,
+          style: show ? `background:${CC[card.color].b}` : '',
+          title: show ? `${g.players[card.player].name}: ${NAMES[card.color]}` : `${g.players[card.player].name}: hidden`,
+        }));
+      });
+      return h('div', { class: 'pile' }, box, pixText(`${label} ${cards.length}`, 2, '#1a1020'));
+    };
+    c.append(h('div', { class: 'piles' }, pile('WIN', g.winnerPile), pile('LOSE', g.loserPile)));
+  }
+
+  // ------------------------------------------------------------------ side panels
+  function renderHeader() {
+    const g = app.game;
+    const p = g.players[g.current];
+    $('turn').innerHTML = '';
+    $('turn').append(
+      'LEG ', h('b', {}, g.leg), ' · TURN ', h('b', {}, g.turn + 1), ' · ',
+      g.gameOver ? h('b', {}, 'RACE OVER') : h('span', {}, '▶ ', h('b', { style: `color:${PLAYER_COLORS[g.current]}` }, p.name), ` (${p.kind === 'bot' ? 'bot ' + LEVELS[p.level] : 'human'})`),
+      engine.worker ? '' : h('span', { class: 'hint', title: 'open the bundled dist/index.html to run the engine in a worker' }, '  · engine on main thread'),
+    );
+  }
+
+  function renderPlayers() {
+    const g = app.game;
+    const box = $('players');
+    box.innerHTML = '';
+    g.players.forEach((p, i) => {
+      const hidden = !app.godView && p.kind !== 'human';
+      const tickets = h('div', { class: 'row' }, 'leg:',
+        p.legTickets.length ? p.legTickets.map((t) => h('span', { class: 'mini', style: `background:${CC[t.color].b}`, title: `${NAMES[t.color]} ${t.value}` }, t.value)) : ' —');
+      const pyr = h('div', { class: 'row' }, 'pyramid:', p.pyramidTickets ? Array.from({ length: p.pyramidTickets }, () => h('img', { src: S.pyramidTicket(false), style: 'width:14px;height:14px' })) : ' —',
+        p.tile ? h('span', { style: 'margin-left:6px' }, `tile@${p.tile.space}${p.tile.side > 0 ? '+' : '−'}`) : '');
+      // finish cards: one per colour, spent on RACE WIN / RACE LAST bets. Which colours an
+      // opponent has spent is secret, so for them we only show how many cards are left.
+      const left = p.finishCards.filter(Boolean).length;
+      const cards = h('div', { class: 'row', title: hidden
+        ? `${left} race-bet card(s) left. Which colours were bet is secret.`
+        : 'Race-bet cards: one per colour, spent on RACE WIN / RACE LAST bets (faded = already bet)' }, 'race:',
+        hidden
+          ? (left ? Array.from({ length: left }, () => h('span', { class: 'mini hidden' })) : ' —')
+          : p.finishCards.map((has, c) => h('span', { class: `mini${has ? '' : ' used'}`, style: `background:${CC[c].b}` })));
+      box.append(h('div', { class: `pcard${i === g.current && !g.gameOver ? ' current' : ''}` },
+        h('div', { class: 'name' }, h('span', { style: `color:${PLAYER_COLORS[i]}` }, p.name), h('span', { class: 'kind' }, p.kind === 'bot' ? `L${p.level}` : 'YOU')),
+        h('div', { class: 'money' }, h('img', { src: S.coin() }), p.money),
+        tickets, pyr, cards));
+    });
+  }
+
+  function renderOdds() {
+    const d = app.decision;
+    const box = $('odds');
+    box.innerHTML = '';
+    if (!d) {
+      box.append(app.game.gameOver ? h('span', { class: 'hint' }, 'Race over.') : h('span', { class: 'thinking' }, 'computing'));
+      return;
+    }
+    const bar = (x, color) => h('div', { class: 'bar' }, h('i', { style: `width:${(100 * x).toFixed(1)}%;background:${color}` }), h('span', {}, pct(x)));
+    const t = h('table', { class: 'odds' }, h('tr', {}, h('th', {}, 'CAMEL'), h('th', {}, 'LEG 1ST'), h('th', {}, 'LEG 2ND'), h('th', {}, 'RACE WIN'), h('th', {}, 'RACE LAST')));
+    const order = [0, 1, 2, 3, 4].sort((a, b) => d.leg.first[b] - d.leg.first[a]);
+    for (const c of order) {
+      t.append(h('tr', {}, h('td', {}, chip(c), NAMES[c]), h('td', {}, bar(d.leg.first[c], CC[c].b)), h('td', {}, bar(d.leg.second[c], CC[c].d)),
+        h('td', {}, bar(d.race.win[c], '#feae34')), h('td', {}, bar(d.race.lose[c], '#8b9bb4'))));
+    }
+    box.append(t, h('div', { class: 'oddsfoot' },
+      `Leg odds: exact (${d.leg.leaves.toLocaleString()} outcomes enumerated). Race odds: ${d.race.sims.toLocaleString()} simulated races. `,
+      `Race ends this leg: ${pct(d.leg.endProb)} · expected further legs: ${d.race.expLegs.toFixed(1)}`));
+  }
+
+  // ------------------------------------------------------------------ action labels & explanations
+  function label(a, g, mask) {
+    switch (a.type) {
+      case 'ticket': return [chip(a.color), `LEG BET ${NAMES[a.color]} ${g.ticketStacks[a.color][0] ?? ''}`];
+      case 'pyramid': return ['ROLL PYRAMID'];
+      case 'tile': return [`${a.side > 0 ? 'CHEER' : 'BOO'} TILE @${a.space}`];
+      case 'overall': return mask ? [`RACE ${a.pile === 'winner' ? 'WIN' : 'LAST'}: ?`] : [chip(a.color), `RACE ${a.pile === 'winner' ? 'WIN' : 'LAST'}: ${NAMES[a.color]}`];
+    }
+    return ['?'];
+  }
+  const labelText = (a, g, mask) => label(a, g, mask).map((x) => (typeof x === 'string' ? x : '')).join('');
+
+  function maskFor(playerIdx) {
+    return !app.godView && app.game.players[playerIdx].kind !== 'human';
+  }
+
+  function explain(entry, d, g) {
+    const a = entry.action;
+    const x = entry.detail || {};
+    let main = '';
+    switch (a.type) {
+      case 'ticket': {
+        const rest = 1 - x.p1 - x.p2;
+        main = `${NAMES[a.color]} leads the leg ${pct(x.p1)}, is 2nd ${pct(x.p2)} → ${x.value}×${x.p1.toFixed(2)} + 1×${x.p2.toFixed(2)} − 1×${rest.toFixed(2)} = ${sgn(entry.ev)} EP`;
+        break;
+      }
+      case 'pyramid':
+        main = x.endsLeg
+          ? '+1 EP for sure. This is the last die: the leg is scored now and the next player opens the new leg.'
+          : '+1 EP for sure. On average the roll does not change what tickets are worth, but it reveals a die to the next players.';
+        break;
+      case 'tile': {
+        const shift = entry.ev - x.coins;
+        main = `${x.coins.toFixed(2)} camel landings expected on it this leg (+1 EP each)`;
+        if (Math.abs(shift) > 0.02) main += `, and it ${shift > 0 ? 'helps' : 'hurts'} my leg tickets by ${Math.abs(shift).toFixed(2)}`;
+        main += ` → ${sgn(entry.ev)} EP`;
+        break;
+      }
+      case 'overall':
+        if (maskFor(d.player)) { main = 'A secret bet on the race winner / loser.'; break; }
+        main = `${NAMES[a.color]} ${a.pile === 'winner' ? 'wins' : 'finishes last in'} ${pct(x.p)} of simulated races, ${x.ahead} card(s) already on the pile → card worth ${sgn(x.cardEV)}, minus ${x.option.toFixed(2)} for spending the card now (it could be played later with better odds) = ${sgn(entry.ev)} EP`;
+        break;
+    }
+    let sub = '';
+    if (d.depth > 1) {
+      sub = `Lookahead score ${sgn(entry.score)} (my equity minus the others' average, ${d.depth} plies)`;
+      if (entry.reply) sub += `; expected answer from ${g.players[entry.replyPlayer].name}: ${labelText(entry.reply, g, maskFor(entry.replyPlayer))}`;
+      sub += '.';
+    }
+    return { main, sub };
+  }
+
+  // ------------------------------------------------------------------ decision panel
+  function renderDecision() {
+    const g = app.game;
+    const box = $('decision');
+    box.innerHTML = '';
+    if (g.gameOver) {
+      box.append(h('h2', {}, 'Race over'), h('button', { class: 'btn big', onclick: showGameOver }, 'Show results'), ' ', h('button', { class: 'btn alt', onclick: undo }, 'Undo'));
+      return;
+    }
+    const pi = g.current;
+    const p = g.players[pi];
+    const isBot = p.kind === 'bot';
+    const d = app.decision;
+    box.append(h('h2', {}, isBot ? 'Bot decision' : 'Your move'));
+    box.append(h('div', { class: 'who' }, h('b', { style: `color:${PLAYER_COLORS[pi]}` }, p.name), isBot ? ` · ${LEVELS[p.level]}` : ' · choose an action below'));
+
+    const controls = h('div', { class: 'controls' });
+    if (isBot) {
+      const overriding = app.selected != null && d && app.selected !== 0;
+      controls.append(h('button', { class: 'btn go big', disabled: !d || app.animating, onclick: approve, title: 'Enter' }, overriding ? '✔ Play selected' : '✔ Approve'));
+    }
+    controls.append(
+      h('button', { class: `btn ${app.auto ? 'on' : 'alt'}`, onclick: toggleAuto, title: 'Bots play their moves without waiting for your approval (A)' }, app.auto ? '❚❚ Auto bots' : '▶ Auto bots'),
+      h('select', { onchange: (e) => { app.delay = Number(e.target.value); } },
+        SPEEDS.map(([n, ms]) => h('option', { value: ms, selected: ms === app.delay }, n))),
+      h('button', { class: 'btn alt', onclick: undo, disabled: !app.history.length, title: 'U' }, '↶ Undo'),
+    );
+    box.append(controls);
+    if (!isBot && app.auto) box.append(h('div', { class: 'hint', style: 'margin:-2px 0 8px' }, 'Auto is on: after your move the bots play by themselves until it is your turn again.'));
+
+    if (!d) {
+      box.append(h('div', { class: 'thinking' }, isBot ? 'thinking' : 'computing hints'));
+      if (!isBot) box.append(actionPad());
+      return;
+    }
+    const mask = maskFor(pi);
+    if (isBot) {
+      const shown = app.selected != null ? d.ranked[app.selected] : d.ranked[0];
+      box.append(h('div', { class: 'proposal' }, app.selected != null && app.selected !== 0 ? 'OVERRIDE: ' : 'PROPOSES: ', ...label(shown.action, g, mask)));
+      const ex = explain(shown, d, g);
+      box.append(h('div', { class: 'why' }, ex.main, ex.sub ? h('span', { class: 'sub' }, ex.sub) : null));
+    } else {
+      box.append(actionPad());
+    }
+    if (isBot || app.hints) box.append(rankTable(d, g, isBot, mask));
+    const tools = h('div', { class: 'controls', style: 'margin:8px 0 0' });
+    if (isBot) tools.append(h('button', { class: 'linkish', onclick: () => { app.showPad = !app.showPad; app.tilePick = null; renderDecision(); renderCells(); } }, app.showPad ? 'hide action pad' : 'override with any action…'));
+    tools.append(...[
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: app.godView, onchange: (e) => { app.godView = e.target.checked; renderAll(); } }), 'show hidden cards'),
+      !isBot ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: app.hints, onchange: (e) => { app.hints = e.target.checked; renderDecision(); } }), 'engine hints') : null,
+      h('span', { class: 'hint' }, `${d.stats.ms} ms · ${d.stats.leaves.toLocaleString()} leg outcomes`),
+    ].filter(Boolean));
+    box.append(tools);
+    if (isBot && app.showPad) box.append(actionPad());
+  }
+
+  function rankTable(d, g, isBot, mask) {
+    const rows = app.showAll ? d.ranked : d.ranked.slice(0, 10);
+    const t = h('table', { class: 'rank' }, h('tr', {}, h('th', {}, '#'), h('th', {}, 'ACTION'), h('th', { title: 'expected EP gained by this action alone' }, 'EV'), h('th', { title: 'gain in (my equity − others average) after lookahead' }, 'SCORE'), h('th', {}, 'EXPECTED ANSWER')));
+    rows.forEach((r, i) => {
+      const sel = app.selected === i;
+      t.append(h('tr', {
+        class: `row${i === 0 ? ' best' : ''}${sel ? ' sel' : ''}`,
+        title: explain(r, d, g).main,
+        onclick: () => {
+          if (isBot) { app.selected = i; clearTimeout(app.timer); renderDecision(); }
+          else play(r.action);
+        },
+      },
+      h('td', {}, i + 1), h('td', {}, ...label(r.action, g, mask)),
+      h('td', { class: `num ${cls(r.ev)}` }, sgn(r.ev)), h('td', { class: `num ${cls(r.score)}` }, d.depth > 1 ? sgn(r.score) : '—'),
+      h('td', { class: 'reply' }, r.reply ? `${g.players[r.replyPlayer].name}: ${labelText(r.reply, g, maskFor(r.replyPlayer))}` : (r.action.type === 'pyramid' && d.depth > 1 ? 'depends on the die' : ''))));
+    });
+    const wrap = h('div', {}, t);
+    if (d.ranked.length > 10) wrap.append(h('button', { class: 'linkish', onclick: () => { app.showAll = !app.showAll; renderDecision(); } }, app.showAll ? 'show top 10' : `show all ${d.ranked.length} options`));
+    wrap.append(h('div', { class: 'hint' }, isBot ? 'Click a row to make the bot play it instead. Tile spots no camel can reach and worthless tile moves are left out.' : 'Click a row to play it.'));
+    return wrap;
+  }
+
+  function actionPad() {
+    const g = app.game;
+    const pl = g.players[g.current];
+    const pad = h('div', { class: 'pad' });
+    const tickets = h('div', { class: 'btns' });
+    for (let c = 0; c < 5; c++) {
+      const top = g.ticketStacks[c][0];
+      tickets.append(h('button', { class: 'btn chip', style: `background:${CC[c].b};color:${c === 3 ? '#1a1020' : '#fff'}`, disabled: !top, onclick: () => play({ type: 'ticket', color: c }) }, top || '—'));
+    }
+    pad.append(h('span', { class: 'lbl' }, 'LEG BET'), tickets);
+    pad.append(h('span', { class: 'lbl' }, 'PYRAMID'), h('div', { class: 'btns' }, h('button', { class: 'btn chip', onclick: () => play({ type: 'pyramid' }) }, 'roll (+1 EP)')));
+    const tileRow = h('div', { class: 'btns' });
+    if (app.tilePick == null) tileRow.append(h('span', { class: 'hint' }, pl.tile ? 'click a blinking space to move your tile' : 'click a blinking space on the board'));
+    else {
+      tileRow.append(`space ${app.tilePick}: `,
+        h('button', { class: 'btn chip', style: 'background:#38b764', onclick: () => play({ type: 'tile', space: app.tilePick, side: 1 }) }, 'cheer +1'),
+        h('button', { class: 'btn chip', style: 'background:#e43b44;color:#fff', onclick: () => play({ type: 'tile', space: app.tilePick, side: -1 }) }, 'boo −1'),
+        h('button', { class: 'linkish', onclick: () => { app.tilePick = null; renderDecision(); renderCells(); } }, 'cancel'));
+    }
+    pad.append(h('span', { class: 'lbl' }, 'TILE'), tileRow);
+    for (const pile of ['winner', 'loser']) {
+      const row = h('div', { class: 'btns' });
+      for (let c = 0; c < 5; c++) {
+        row.append(h('button', { class: 'btn chip', style: `background:${CC[c].b};color:${c === 3 ? '#1a1020' : '#fff'}`, disabled: !pl.finishCards[c], onclick: () => play({ type: 'overall', pile, color: c }) }, NAMES[c].slice(0, 3)));
+      }
+      pad.append(h('span', { class: 'lbl' }, pile === 'winner' ? 'RACE WIN' : 'RACE LAST'), row);
+    }
+    pad.append(h('span', {}), h('span', { class: 'hint' }, 'Race bets use your race cards (one per colour, secret to the others): 8/5/3/2/1 EP to the first correct cards, −1 if wrong.'));
+    return pad;
+  }
+
+  function onCellClick(space) {
+    const g = app.game;
+    if (g.gameOver || app.animating) return;
+    const humanTurn = g.players[g.current].kind === 'human';
+    if (!humanTurn && !app.showPad) return;
+    if (!R.legalTileSpaces(g, g.current).includes(space)) return;
+    clearTimeout(app.timer);
+    app.tilePick = space;
+    renderDecision();
+    renderCells();
+  }
+
+  // ------------------------------------------------------------------ log
+  function renderLog() {
+    const box = $('log');
+    box.innerHTML = '';
+    for (const item of app.log.slice().reverse()) box.append(item);
+  }
+
+  function logAction(before, action, events, entry, meta) {
+    const pi = before.current;
+    const name = h('b', { style: `color:${PLAYER_COLORS[pi]}` }, before.players[pi].name);
+    const mask = maskFor(pi);
+    const line = h('div', {}, name, ' ', ...label(action, before, mask));
+    const roll = events.find((e) => e.type === 'roll');
+    if (roll) {
+      line.append(` → ${roll.die === 5 ? `grey die (${roll.shown === 6 ? 'black' : 'white'}) moves ${NAMES[roll.camel]}` : NAMES[roll.camel]} ${roll.value}`);
+    }
+    for (const e of events) if (e.type === 'tileCoin') line.append(` · ${before.players[e.player].name} +1 (tile @${e.space})`);
+    if (entry) line.append(h('span', { class: 'exp' }, ` · EV ${sgn(entry.ev)}`));
+    if (meta && meta.override) line.append(h('div', { class: 'ovr' }, `overridden: the bot preferred ${labelText(meta.proposed, before, mask)}`));
+    app.log.push(line);
+    for (const e of events) {
+      if (e.type === 'legEnd') {
+        const parts = e.scores.map((s, i) => `${before.players[i].name} ${s.delta >= 0 ? '+' : ''}${s.delta}`).join(', ');
+        app.log.push(h('div', { class: 'leg' }, `LEG ${e.leg} SCORED · 1st ${NAMES[e.first]}, 2nd ${NAMES[e.second]} · ${parts}`));
+        toast(`LEG ${e.leg} OVER · 1st ${NAMES[e.first]}, 2nd ${NAMES[e.second]} · ${parts}`);
+      }
+      if (e.type === 'cross') app.log.push(h('div', { class: 'leg' }, `${NAMES[e.camel]} crosses the finish line!`));
+      if (e.type === 'gameEnd') {
+        app.lastGameEnd = e;
+        app.log.push(h('div', { class: 'leg' }, `RACE OVER · winner ${NAMES[e.winner]}, last ${NAMES[e.loser]}`));
+      }
+    }
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+
+  // ------------------------------------------------------------------ flow
+  function renderAll() {
+    renderHeader();
+    placeCamels(app.game.pos, app.game.h);
+    renderCells();
+    renderCenter();
+    renderPlayers();
+    renderDecision();
+    renderOdds();
+    renderLog();
+  }
+
+  function startTurn() {
+    clearTimeout(app.timer);
+    app.decision = null;
+    app.selected = null;
+    app.tilePick = null;
+    app.showPad = false;
+    app.showAll = false;
+    renderAll();
+    if (app.game.gameOver) {
+      app.auto = false;
+      renderDecision();
+      showGameOver();
+      return;
+    }
+    const id = ++app.reqId;
+    const g = app.game;
+    const p = g.players[g.current];
+    engine.decide(g, { depth: p.kind === 'bot' ? p.level : 2 }).then((d) => {
+      if (id !== app.reqId) return;
+      app.decision = d;
+      renderDecision();
+      renderOdds();
+      scheduleAuto();
+    }).catch((err) => {
+      console.error(err);
+      toast('Engine error: ' + err.message);
+    });
+  }
+
+  function scheduleAuto() {
+    clearTimeout(app.timer);
+    const g = app.game;
+    if (!app.auto || !app.decision || g.gameOver || g.players[g.current].kind !== 'bot') return;
+    if (app.selected != null || app.showPad) return; // the user is inspecting / overriding
+    app.timer = setTimeout(approve, app.delay);
+  }
+
+  function approve() {
+    const d = app.decision;
+    if (!d || app.animating) return;
+    const idx = app.selected ?? 0;
+    play(d.ranked[idx].action, idx !== 0 ? { override: true, proposed: d.ranked[0].action } : null);
+  }
+
+  function toggleAuto() {
+    app.auto = !app.auto;
+    renderDecision();
+    if (app.auto) scheduleAuto(); else clearTimeout(app.timer);
+  }
+
+  async function play(action, meta) {
+    const g = app.game;
+    if (app.animating || g.gameOver) return;
+    if (!R.isLegal(g, action)) { toast('That action is not legal right now.'); return; }
+    clearTimeout(app.timer);
+    app.reqId++;
+    const d = app.decision;
+    const entry = d ? d.ranked.find((r) => R.sameAction(r.action, action)) : null;
+    if (!meta && d && g.players[g.current].kind === 'bot' && !R.sameAction(action, d.action)) meta = { override: true, proposed: d.action };
+    const before = R.cloneState(g);
+    app.history.push({ state: before, logLen: app.log.length, lastGameEnd: app.lastGameEnd });
+    const events = R.applyAction(g, action);
+    logAction(before, action, events, entry, meta);
+    await animate(before, events);
+    startTurn();
+  }
+
+  async function animate(before, events) {
+    const roll = events.find((e) => e.type === 'roll');
+    if (!roll) return;
+    app.animating = true;
+    renderDecision();
+    const frame = app.delay === 0 ? 60 : Math.min(240, Math.max(110, app.delay / 6));
+    const pyr = $('pyr');
+    if (pyr) { pyr.classList.add('shake'); await sleep(frame * 2); pyr.classList.remove('shake'); }
+    // die pops into its tent
+    const tents = document.querySelectorAll('.tent');
+    const slot = tents[before.revealed.length];
+    if (slot) {
+      slot.innerHTML = '';
+      slot.append(h('img', { class: 'pop', src: S.die(roll.die, roll.value, roll.shown) }));
+    }
+    await sleep(frame);
+    const zero = new Array(18).fill(0);
+    for (let k = 1; k <= roll.value; k++) {
+      const P = before.pos.slice(), H = before.h.slice();
+      R.moveUnit(P, H, zero, roll.camel, k);
+      placeCamels(P, H);
+      await sleep(frame);
+    }
+    placeCamels(app.game.pos, app.game.h);
+    await sleep(frame);
+    app.animating = false;
+  }
+
+  function undo() {
+    const last = app.history.pop();
+    if (!last) return;
+    app.auto = false;
+    app.game = last.state;
+    app.log.length = last.logLen;
+    app.lastGameEnd = last.lastGameEnd;
+    closeModal();
+    startTurn();
+  }
+
+  // ------------------------------------------------------------------ modals
+  function closeModal() { $('modal').innerHTML = ''; }
+
+  function showSetup() {
+    app.auto = false;
+    clearTimeout(app.timer);
+    const cfg = JSON.parse(JSON.stringify(app.config || DEFAULT_CONFIG));
+    const m = $('modal');
+    const draw = () => {
+      m.innerHTML = '';
+      const seats = h('div', {});
+      cfg.seats.forEach((s, i) => {
+        seats.append(h('div', { class: 'seat' },
+          h('b', { style: `color:${PLAYER_COLORS[i]}` }, i + 1),
+          h('input', { type: 'text', value: s.name, maxlength: 12, oninput: (e) => { s.name = e.target.value; } }),
+          h('select', { onchange: (e) => { s.kind = e.target.value; draw(); } }, h('option', { value: 'bot', selected: s.kind === 'bot' }, 'bot'), h('option', { value: 'human', selected: s.kind === 'human' }, 'human')),
+          s.kind === 'bot'
+            ? h('select', { onchange: (e) => { s.level = Number(e.target.value); } }, [1, 2, 3].map((l) => h('option', { value: l, selected: s.level === l }, LEVELS[l])))
+            : h('span', { class: 'hint' }, 'you play this seat')));
+      });
+      m.append(h('div', { class: 'modal' }, h('div', { class: 'box' },
+        h('h1', {}, pixText('NEW RACE', 4, '#feae34', '#1a1020')),
+        h('p', {}, 'Seats play in this order. Bots show every option they considered; approve their move, override it, or let them run on auto. L1 picks the best immediate expected value, L2 also predicts the next player\'s answer, L3 looks one more move ahead.'),
+        h('p', {}, 'Starting grid (2024 rules): each racing die is rolled once and its camel starts on space 1, 2 or 3; the grey die places the two crazy camels on spaces 14–16, facing the wrong way.'),
+        seats,
+        h('div', { class: 'controls' },
+          h('button', { class: 'btn alt chip', disabled: cfg.seats.length >= 5, onclick: () => { cfg.seats.push({ name: `Player ${cfg.seats.length + 1}`, kind: 'bot', level: 2 }); draw(); } }, '+ seat'),
+          h('button', { class: 'btn alt chip', disabled: cfg.seats.length <= 2, onclick: () => { cfg.seats.pop(); draw(); } }, '− seat')),
+        h('div', { class: 'foot' },
+          h('span', { class: 'hint' }, 'seed (0 = random)'),
+          h('input', { type: 'number', value: cfg.seed, style: 'width:110px', oninput: (e) => { cfg.seed = Number(e.target.value) || 0; } }),
+          app.game ? h('button', { class: 'btn alt', onclick: closeModal }, 'Cancel') : null,
+          h('button', { class: 'btn go big', onclick: () => { app.config = cfg; closeModal(); newGame(cfg); } }, 'Start')))));
+    };
+    draw();
+  }
+
+  function showGameOver() {
+    const g = app.game;
+    if (!g.gameOver) return;
+    const e = app.lastGameEnd;
+    const m = $('modal');
+    const standings = g.players.map((p, i) => ({ p, i })).sort((a, b) => b.p.money - a.p.money);
+    const body = h('div', { class: 'box' }, h('h1', {}, pixText('RACE OVER', 4, '#feae34', '#1a1020')));
+    body.append(h('h2', {}, 'Final order'));
+    const order = h('div', { class: 'finalrow' });
+    g.result.ranking.forEach((c, k) => order.append(h('div', { style: 'text-align:center' }, h('img', { src: S.camel(c, false) }), h('div', { class: 'hint' }, `${k + 1}.`))));
+    body.append(order);
+    if (e) {
+      for (const pile of ['winner', 'loser']) {
+        body.append(h('h2', { style: 'margin-top:10px' }, pile === 'winner' ? `Race winner bets (${NAMES[e.winner]})` : `Race loser bets (${NAMES[e.loser]})`));
+        if (!e.detail[pile].length) body.append(h('div', { class: 'hint' }, 'no cards'));
+        e.detail[pile].forEach((x, k) => body.append(h('div', {}, `${k + 1}. `, h('b', { style: `color:${PLAYER_COLORS[x.player]}` }, g.players[x.player].name), ' ', chip(x.color), NAMES[x.color], ' ', h('span', { class: cls(x.amount) }, `${x.amount > 0 ? '+' : ''}${x.amount}`))));
+      }
+    }
+    body.append(h('h2', { style: 'margin-top:10px' }, 'Money'));
+    standings.forEach(({ p, i }, k) => body.append(h('div', { class: 'finalrow' }, h('b', { style: `color:${PLAYER_COLORS[i]};width:120px` }, `${k + 1}. ${p.name}`), h('img', { src: S.coin(), style: 'width:21px;height:21px' }), h('b', {}, p.money), g.result.winners.includes(i) ? h('span', { class: 'pos' }, ' ★ WINNER') : '')));
+    body.append(h('div', { class: 'foot' }, h('button', { class: 'btn alt', onclick: closeModal }, 'Close'), h('button', { class: 'btn alt', onclick: undo }, 'Undo last move'), h('button', { class: 'btn go big', onclick: showSetup }, 'New race')));
+    m.innerHTML = '';
+    m.append(h('div', { class: 'modal' }, body));
+  }
+
+  function newGame(cfg) {
+    const seed = cfg.seed || ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+    app.game = R.newGame({ players: cfg.seats.map((s, i) => ({ name: s.name || `Player ${i + 1}`, kind: s.kind, level: s.level })), seed });
+    app.history = [];
+    app.log = [h('div', { class: 'leg' }, `New race · seed ${seed}`)];
+    app.lastGameEnd = null;
+    app.godView = !cfg.seats.some((s) => s.kind === 'human');
+    startTurn();
+  }
+
+  // ------------------------------------------------------------------ boot
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || $('modal').innerHTML) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (app.game.players[app.game.current].kind === 'bot') approve(); }
+    else if (e.key === 'a' || e.key === 'A') toggleAuto();
+    else if (e.key === 'u' || e.key === 'U' || e.key === 'Backspace') undo();
+    else if (e.key === 'Escape') { app.selected = null; app.tilePick = null; renderDecision(); renderCells(); }
+  });
+
+  $('logo').append(pixText('DUNE DERBY', 5, '#feae34', '#743f39'));
+  $('btnNew').addEventListener('click', showSetup);
+  buildBoard();
+  if (params.has('seed')) {
+    app.config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    app.config.seed = Number(params.get('seed'));
+    newGame(app.config);
+  } else {
+    app.config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    newGame(app.config);
+    showSetup();
+  }
+})();
+
+</script>
+</body>
+</html>
